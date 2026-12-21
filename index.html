@@ -138,6 +138,16 @@
   .yo .cuerpo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .yo .cuerpo .nums { flex: 1; min-width: 220px; }
   .yo .carta { width: clamp(52px, 12vw, 70px); }
+  .jugadas ol { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-top: 8px;
+    max-height: 30vh; overflow: auto; }
+  .jugadas li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 15px; }
+  .jugadas li:last-child { background: rgba(255,255,255,.07); }
+  .jugadas li b { color: #e6c36a; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .jugadas li.mano { color: var(--suave); font-size: 13px; }
+  .jugadas li.calle { color: #f3d98b; font-weight: 650; border-top: 1px solid rgba(255,255,255,.08); margin-top: 2px; }
+  .jugadas li.yo span { color: #a8ecbf; }
+  .jugadas li.fuera span { color: rgba(232,239,233,.45); }
+  .jugadas .vacia { color: rgba(232,239,233,.35); font-size: 14px; padding: 4px 8px; }
   #panelBuscando { text-align: center; color: rgba(232,239,233,.6); padding: 30px 10px; }
   .tablero .pie { text-align: center; color: rgba(232,239,233,.3); font-size: 12px; }
 </style>
@@ -227,6 +237,7 @@
     </div>
     <section class="caja mesa"><h3>Mesa</h3><div class="cartas" id="pMesa"></div></section>
     <article class="caja jug yo" id="p-yo"></article>
+    <section class="caja jugadas"><h3>Jugadas de la mano</h3><ol id="pJugadas"></ol></section>
     <p id="panelBuscando">Buscando la mesa… (aparece en cuanto se reparten cartas)</p>
     <p class="pie">P · ver la mesa dibujada · Z · zonas · R · zona de la pantalla · F · pantalla completa</p>
   </div>
@@ -606,7 +617,8 @@
       // Las fichas no se borran por un fallo suelto (animaciones de la placa): hace falta ~2,5 s sin leerlas.
       const p = cifrasPend[id];
       if (p && p.v === v) p.n++; else cifrasPend[id] = { v, n: 1 };
-      const hacen = esFichas && v === null ? 15 : 2;
+      // El bote tampoco se borra por un instante sin leer (las fichas pasan por encima al recogerlas): ~1 s.
+      const hacen = v !== null ? 2 : esFichas ? 15 : id === 'bote' ? 6 : 2;
       if (cifrasPend[id].n >= hacen) cifras[id] = v;
     }
   }
@@ -1036,13 +1048,13 @@
   function pintarPanel() {
     const hay = hayImagen() && (zonas.mesa || zonas.yo);
     const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
-    const datos = { hay, pos, cifras, estado, colores: opciones.cuatroColores, c: ciegasActuales(),
+    const datos = { hay, pos, cifras, estado, colores: opciones.cuatroColores, c: ciegasActuales(), jugadas,
       r1: estadoRival('r1c'), r2: estadoRival('r2c'), mesa: lecturas.mesa?.cartas || [], yo: lecturas.yo?.cartas || [] };
     const clave = JSON.stringify(datos, (k, v) => (k === 'L' ? (v ? claveDe(v) : null) : v));
     if (clave === clavePanel) return;
     clavePanel = clave;
     $('#panelBuscando').style.display = hay ? 'none' : '';
-    for (const s of ['.cab', '.rivales', '.mesa', '.yo']) $('#panel ' + s).style.display = hay ? '' : 'none';
+    for (const s of ['.cab', '.rivales', '.mesa', '.yo', '.jugadas']) $('#panel ' + s).style.display = hay ? '' : 'none';
     if (!hay) return;
 
     const num = (el, v) => { el.textContent = v == null ? '—' : formatoCifra(v); el.classList.toggle('vacio', v == null); };
@@ -1073,7 +1085,97 @@
       } else zc.innerHTML = htmlCartas(datos.yo, 2);
     }
     $('#pMesa').innerHTML = htmlCartas(datos.mesa, 5);
+    const lista = $('#pJugadas');
+    lista.innerHTML = jugadas.length ? jugadas.map((j) => `<li class="${j.clase}"><span>${escapar(j.texto)}</span>` +
+      (j.bote != null && j.clase !== 'mano' ? `<b>bote ${formatoCifra(j.bote)}</b>` : '') + '</li>').join('')
+      : '<li class="vacia">Empieza en cuanto se reparte una mano.</li>';
+    lista.scrollTop = lista.scrollHeight;
   }
+
+  // ---------- Jugadas de la mano (historial en directo) ----------
+  // Se deduce de lo que cambia en la mesa: mis cartas nuevas = mano nueva; más cartas en el centro = flop, turn, river;
+  // una apuesta que crece = apuesta, iguala o sube; un rival que pierde sus cartas con la mano en juego = se retira.
+  const jugadas = [];
+  let mano = { clave: '', calle: 0, apuestas: {}, rivales: {} };
+  const QUIEN = { r1: 'Rival 1', r2: 'Rival 2', yo: 'Yo' };
+  const VERBOS = {
+    cp: ['pone la ciega pequeña', 'pongo la ciega pequeña'], cg: ['pone la ciega grande', 'pongo la ciega grande'],
+    apuesta: ['apuesta', 'apuesto'], iguala: ['iguala', 'igualo'], sube: ['sube a', 'subo a'], pone: ['pone', 'pongo'],
+  };
+  const txtCarta = (c) => c.r + R.SIMBOLO[c.s];
+  function anotar(texto, clase = '') {
+    jugadas.push({ texto, clase, bote: cifras.bote ?? null, t: performance.now() });
+    if (jugadas.length > 60) jugadas.shift();
+  }
+  function seguirMano() {
+    if (!hayImagen() || vista === 'inicio' || !zonasCifras) return;
+    const mias = (lecturas.yo?.cartas || []).filter((c) => c.ok);
+    const clave = mias.length >= 2 ? mias.map((c) => c.r + c.s).sort().join(' ') : '';
+    if (clave && clave !== mano.clave) {
+      mano = { clave, calle: 0, apuestas: {}, rivales: {}, fuera: {}, fin: false, sinMias: 0 };
+      jugadas.length = 0;
+      anotar(`Mano nueva · tus cartas ${mias.map(txtCarta).join(' ')}`, 'mano');
+    }
+    if (!mano.clave || mano.fin) return;
+    const ahora = performance.now();
+    const mesaVista = (lecturas.mesa?.cartas || []).length;
+    // Se acaba la mano cuando se recogen las cartas del centro: lo que venga después es ya de la siguiente.
+    if (mano.calle > 0 && mesaVista === 0) { mano.fin = true; return; }
+    // Mis cartas desaparecen con la mano en juego y algún rival aún con cartas: me he retirado.
+    if (mias.length < 2) {
+      if (!mano.sinMias) mano.sinMias = ahora;
+      const rivalSigue = ['r1', 'r2'].some((id) => mano.rivales[id] === 'tapadas' || mano.rivales[id] === 'vistas');
+      if (ahora - mano.sinMias > 1200 && !mano.fuera.yo && rivalSigue) { mano.fuera.yo = true; anotar('Yo me retiro', 'fuera'); }
+    } else mano.sinMias = 0;
+    // El bote se actualiza un poco después que la apuesta: se corrige en la última jugada.
+    const ult = jugadas[jugadas.length - 1];
+    if (ult && ahora - ult.t < 2000 && cifras.bote != null) ult.bote = cifras.bote;
+
+    const mesa = (lecturas.mesa?.cartas || []).filter((c) => c.ok);
+    const n = mesa.length >= 5 ? 5 : mesa.length >= 4 ? 4 : mesa.length >= 3 ? 3 : 0;
+    if (n > mano.calle) {
+      const nuevas = n === 3 || mano.calle === 0 ? mesa.slice(0, n) : mesa.slice(mano.calle, n);
+      anotar(`${{ 3: 'Flop', 4: 'Turn', 5: 'River' }[n]} ${nuevas.map(txtCarta).join(' ')}`, 'calle');
+      mano.calle = n; mano.apuestas = {};
+    }
+    const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
+    const c = ciegasActuales();
+    for (const id of ['r1', 'r2', 'yo']) {
+      const v = cifras[id], antes = mano.apuestas[id] || 0;
+      if (v == null || v <= antes) continue;
+      const otros = Math.max(0, ...['r1', 'r2', 'yo'].filter((o) => o !== id).map((o) => mano.apuestas[o] || 0));
+      const p = pos[id] || '';
+      let verbo;
+      // Ciegas: primera apuesta antes del flop de quien está en la ciega (si aún no sé el nivel, me fío de la posición;
+      // sin posición, la primera pareja de apuestas en la que una es el doble de la otra).
+      const previas = ['r1', 'r2', 'yo'].map((o) => cifras[o]).filter((x) => x != null);
+      const pareja = previas.length >= 2 && Math.max(...previas) === 2 * Math.min(...previas) && Object.keys(mano.apuestas).length < 2 &&
+        (!c || (Math.min(...previas) === c.cp && Math.max(...previas) === c.cg));
+      const enCiegas = mano.calle === 0 && !antes;
+      if (enCiegas && pareja) verbo = v === Math.min(...previas) ? 'cp' : v === Math.max(...previas) ? 'cg' : null;
+      if (verbo) { /* ya está */ }
+      else if (enCiegas && !pareja && Object.keys(mano.apuestas).length === 0 && p.includes('CP') && (!c || v === c.cp)) verbo = 'cp';
+      else if (enCiegas && !pareja && Object.keys(mano.apuestas).length === 0 && p === 'CG' && (!c || v === c.cg)) verbo = 'cg';
+      else if (!otros) verbo = 'apuesta';
+      else if (v === otros) verbo = 'iguala';
+      else verbo = v > otros ? 'sube' : 'pone';
+      const ciega = verbo === 'cp' || verbo === 'cg';
+      anotar(`${QUIEN[id]} ${VERBOS[verbo][id === 'yo' ? 1 : 0]} ${formatoCifra(v)}`, ciega ? 'mano' : id === 'yo' ? 'yo' : '');
+      mano.apuestas[id] = v;
+    }
+    for (const id of ['r1', 'r2']) {
+      const e = estadoRival(id + 'c'), antes = mano.rivales[id];
+      // Solo cuenta con mis cartas aún en la mesa: al acabar la mano se van las de todos.
+      if (antes === 'tapadas' && e.tipo === 'nada' && mias.length >= 2 && !mano.fuera[id]) { mano.fuera[id] = true; anotar(`${QUIEN[id]} se retira`, 'fuera'); }
+      if (e.tipo === 'vistas' && antes !== 'vistas') {
+        const vistas = e.L.cartas.filter((cc) => cc.ok);
+        if (vistas.length) anotar(`${QUIEN[id]} enseña ${vistas.map(txtCarta).join(' ')}`);
+      }
+      mano.rivales[id] = e.tipo;
+    }
+  }
+  setInterval(seguirMano, 300);
+  window.__jugadas = () => jugadas.map((j) => j.texto + (j.bote != null ? ' · bote ' + j.bote : ''));
 
   // ---------- Ajuste de zonas ----------
   let marco = null;
