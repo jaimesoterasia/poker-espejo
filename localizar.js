@@ -49,14 +49,45 @@
   // Busca el aro de color de la mesa (rosa o azul, según el tema). Devuelve su caja en píxeles de la imagen reducida, o null.
   function aroRosa(d, W, H) {
     let x0 = W, x1 = -1, y0 = H, y1 = -1, n = 0;
-    const xs = [], ys = [];
-    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
-      const k = (y * W + x) * 4;
+    const N = W * H, color = new Uint8Array(N), unido = new Uint8Array(N);
+    for (let i = 0, k = 0; i < N; i++, k += 4) {
       const r = d[k], g = d[k + 1], b = d[k + 2];
       // Aro rosa (tema morado del vídeo de ejemplo) o aro azul (tema azul de la partida real).
-      if ((r > 190 && g < 90 && b > 150) || (b > 200 && r < 60 && g > 70 && g < 170)) { xs.push(x); ys.push(y); n++; }
+      if ((r > 190 && g < 90 && b > 150) || (b > 200 && r < 60 && g > 70 && g < 170)) color[i] = 1;
     }
-    if (n < 400) return null;
+    // Se engorda un píxel para que el aro fino (mesa pequeña en una pantalla grande) quede de una pieza.
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      if (color[i] || color[i - 1] || color[i + 1] || color[i - W] || color[i + W]) unido[i] = 1;
+    }
+    // Piezas de ese color. El aro es un contorno hueco y apaisado; así no cuentan las cosas del mismo
+    // color que haya en otras ventanas (barras, botones, iconos) ni los rombos azules de las cartas.
+    const lab = new Int32Array(N);
+    const { comps } = R.etiquetar(unido, W, 0, 0, W, H, lab, 0);
+    // Las cartas y las placas suelen cortar el aro en trozos (dos medias lunas, un arco arriba...):
+    // se juntan los trozos huecos que están lado a lado y a la misma altura.
+    const trozos = comps.filter((c) => c.w >= 0.02 * W && c.h >= 0.015 * H && c.area / (c.w * c.h) < 0.35)
+      .map((c) => ({ x0: c.x0, y0: c.y0, x1: c.x1, y1: c.y1, ids: [c.id] }));
+    for (let junto = true; junto;) {
+      junto = false;
+      for (let i = 0; i < trozos.length && !junto; i++) for (let j = i + 1; j < trozos.length && !junto; j++) {
+        const a = trozos[i], b = trozos[j];
+        const ha = a.y1 - a.y0 + 1, hb = b.y1 - b.y0 + 1;
+        const hueco = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1);
+        const solape = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) + 1;
+        if (hueco < 0.6 * Math.max(ha, hb) && solape >= 0.5 * Math.min(ha, hb)) {
+          a.x0 = Math.min(a.x0, b.x0); a.y0 = Math.min(a.y0, b.y0); a.x1 = Math.max(a.x1, b.x1); a.y1 = Math.max(a.y1, b.y1);
+          a.ids.push(...b.ids); trozos.splice(j, 1); junto = true;
+        }
+      }
+    }
+    const aros = trozos.filter((t) => { const w = t.x1 - t.x0 + 1, h = t.y1 - t.y0 + 1; return w >= 0.08 * W && w / h >= 1.4 && w / h <= 6; })
+      .sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0));
+    if (!aros.length) return null;
+    const ids = new Set(aros[0].ids);
+    const xs = [], ys = [];
+    for (let i = 0; i < N; i++) if (color[i] && ids.has(lab[i])) { const x = i % W; xs.push(x); ys.push((i - x) / W); n++; }
+    if (n < 1.5 * (aros[0].x1 - aros[0].x0)) return null;
     const px = xs.slice(), py = ys.slice();   // parejas (x, y) sin ordenar
     xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
     // Percentiles para que un píxel rosa suelto (una ficha, un botón) no estire la caja.
@@ -69,7 +100,7 @@
     // También puede salir demasiado alto si algo del mismo color asoma por fuera (los rombos azules de la baraja de 4 colores).
     if (Math.abs(y1 - y0 - ALTO_ANCHO * w) > 0.005 * ALTO_ANCHO * w) {
       const lados = [];
-      for (let i = 0; i < n; i++) if (px[i] <= x0 + 0.01 * W || px[i] >= x1 - 0.01 * W) lados.push(py[i]);
+      for (let i = 0; i < n; i++) if (px[i] <= x0 + 0.018 * w || px[i] >= x1 - 0.018 * w) lados.push(py[i]);
       if (lados.length >= 10) {
         lados.sort((a, b) => a - b);
         const cy = lados[lados.length >> 1], alto = ALTO_ANCHO * w;
@@ -78,7 +109,8 @@
       }
     }
     const h = y1 - y0;
-    if (w < 0.25 * W || h < 0.2 * H || w / h < 1.5 || w / h > 2.8) return null;
+    // La mesa puede ocupar solo una parte de la pantalla (ventana pequeña o pantalla grande).
+    if (w < 0.08 * W || w / h < 1.5 || w / h > 2.8) return null;
     return { x0, y0, x1, y1 };
   }
 
