@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Póker espejo</title>
+<style>
+  :root {
+    --fondo: #0a1511;
+    --panel: #12211b;
+    --borde: #24392f;
+    --texto: #e8efe9;
+    --suave: #8ea597;
+    --acento: #e6c36a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--fondo); color: var(--texto);
+    font: 15px/1.45 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  .pantalla { position: fixed; inset: 0; display: none; }
+  .pantalla.activa { display: flex; }
+
+  /* Inicio */
+  #inicio { flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; text-align: center; padding: 24px; }
+  #inicio h1 { font-size: 30px; font-weight: 650; letter-spacing: -.01em; }
+  #inicio p { color: var(--suave); max-width: 520px; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 10px;
+    padding: 12px 20px; background: var(--acento); color: #1d1606; font-weight: 600; }
+  button.secundario { background: transparent; color: var(--texto); border: 1px solid var(--borde); }
+  button.pequeno { padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+  button:disabled { opacity: .45; cursor: default; }
+  #aviso { color: #f0a08a; min-height: 1.4em; }
+
+  /* Ajuste de zonas */
+  #ajuste { flex-direction: row; }
+  #ajuste .area { flex: 1; position: relative; }
+  #lienzoAjuste { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #ajuste aside { width: 330px; background: var(--panel); border-left: 1px solid var(--borde);
+    padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+  #ajuste h2 { font-size: 17px; }
+  #ajuste h3 { font-size: 14px; margin-top: 6px; }
+  #ajuste aside p { color: var(--suave); font-size: 13px; }
+  .zona { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px;
+    border: 1px solid var(--borde); cursor: pointer; user-select: none; font-size: 14px; }
+  .zona.actual { border-color: var(--acento); background: #1a2c24; }
+  .zona .color { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .zona .nombre { flex: 1; }
+  .zona .estado { color: var(--suave); font-size: 12px; }
+  .zona .estado.hecha { color: #8fd6a3; }
+  #listaZonas { display: flex; flex-direction: column; gap: 6px; }
+  .lectura { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+  .lectura > span:first-child { color: var(--suave); width: 100%; }
+  .ficha { background: #fdfcf8; color: #111; border-radius: 6px; padding: 3px 7px; font-weight: 700;
+    font-size: 14px; cursor: pointer; border: 2px solid transparent; }
+  .ficha.roja { color: #c8102e; }
+  .ficha.dudosa { border-color: #f0a08a; background: #fff1ec; }
+  .vacio { color: var(--suave); font-style: italic; }
+  .fila { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  .fila > span { color: var(--suave); min-width: 58px; }
+  .teclas { color: var(--suave); font-size: 12.5px; border-top: 1px solid var(--borde); padding-top: 12px; }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--borde); border-radius: 4px; padding: 1px 5px; }
+  @media (max-width: 760px) {
+    #ajuste { flex-direction: column; }
+    #ajuste .area { flex: none; height: 50vh; }
+    #ajuste aside { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--borde); }
+  }
+
+  /* Recorte: zona de la pantalla donde está la mesa */
+  #recorte { flex-direction: row; }
+  #recorte .area { flex: 1; position: relative; }
+  #lienzoRecorte { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #recorte aside { width: 330px; background: var(--panel); border-left: 1px solid var(--borde);
+    padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  #recorte h2 { font-size: 17px; }
+  #recorte aside p { color: var(--suave); font-size: 13px; }
+
+  /* Selector de carta para enseñar */
+  #selector { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none;
+    align-items: center; justify-content: center; z-index: 5; }
+  #selector.visible { display: flex; }
+  #selector .caja { background: var(--panel); border: 1px solid var(--borde); border-radius: 14px;
+    padding: 18px; display: flex; flex-direction: column; gap: 12px; max-width: 96vw; }
+  #rejilla { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; }
+  #rejilla button { padding: 6px 0; min-width: 34px; background: #fdfcf8; color: #111; font-weight: 700; border-radius: 6px; }
+  #rejilla button.roja { color: #c8102e; }
+
+  /* Espejo */
+  #espejo { background: #06100c; }
+  #lienzoEspejo { width: 100%; height: 100%; display: block; }
+  #espejo.sinCursor, #espejo.sinCursor * { cursor: none; }
+  #perdida { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px; background: rgba(6,16,12,.88); text-align: center; }
+  #perdida.visible { display: flex; }
+</style>
+</head>
+<body>
+
+<!-- 1. Inicio: hace falta un clic para que el navegador deje capturar la pantalla -->
+<section id="inicio" class="pantalla activa">
+  <h1>Póker espejo</h1>
+  <p>Elige la pantalla donde se ve la partida y después marca con el ratón la zona donde está la mesa. El espejo encuentra solo tus cartas, los rivales, las apuestas y las fichas dentro de esa zona, y los enseña en directo.</p>
+  <p>Pon esta ventana en la <strong>otra</strong> pantalla, para que no se vea a sí misma.</p>
+  <button id="btnElegir">Elegir la pantalla</button>
+  <p id="aviso"></p>
+</section>
+
+<!-- 1b. Recorte: la zona de la pantalla donde está la mesa (el resto no se mira) -->
+<section id="recorte" class="pantalla">
+  <div class="area"><canvas id="lienzoRecorte"></canvas></div>
+  <aside>
+    <h2>Zona de la pantalla</h2>
+    <p>Arrastra un recuadro alrededor de la mesa de póker, con sus jugadores y el recuadro del nivel de ciegas que hay debajo. El espejo solo mirará ahí; lo de fuera (otras ventanas, el chat, otra mesa) no cuenta.</p>
+    <p id="recorteInfo"></p>
+    <button id="btnRecorteListo">Usar esta zona</button>
+    <button id="btnRecorteEntera" class="secundario">Usar la pantalla entera</button>
+    <div class="teclas">Se guarda para la próxima vez. En el espejo, <kbd>R</kbd> vuelve aquí para cambiarla.</div>
+  </aside>
+</section>
+
+<!-- 2. Ajuste: se marca una sola vez dónde está cada cosa, y se corrige lo que lea mal -->
+<section id="ajuste" class="pantalla">
+  <div class="area"><canvas id="lienzoAjuste"></canvas></div>
+  <aside>
+    <h2>Zonas</h2>
+    <p>Se buscan solas en la pantalla. Si alguna está mal, elígela y arrastra un recuadro nuevo: esa ya no se mueve sola.</p>
+    <div id="listaZonas"></div>
+    <button id="btnListo">Ver el espejo</button>
+    <button id="btnBuscar" class="secundario pequeno">Volver a buscarlas todas solas</button>
+
+    <h3>Lo que leo ahora</h3>
+    <p>Si una carta está mal o con borde rojo (dudosa), tócala y dime cuál es: lo aprendo.</p>
+    <div id="leyendo"></div>
+
+    <h3>¿Tienen cartas los rivales?</h3>
+    <p>Enséñamelo una vez para saber cuándo se retiran: pulsa cuando estén así en la pantalla.</p>
+    <div class="fila"><span>Rival 1</span>
+      <button class="secundario pequeno" data-firma="r1c:tapadas">Tiene cartas tapadas</button>
+      <button class="secundario pequeno" data-firma="r1c:nada">Sin cartas</button></div>
+    <div class="fila"><span>Rival 2</span>
+      <button class="secundario pequeno" data-firma="r2c:tapadas">Tiene cartas tapadas</button>
+      <button class="secundario pequeno" data-firma="r2c:nada">Sin cartas</button></div>
+    <p id="aprendidoInfo"></p>
+
+    <button id="btnOtra" class="secundario">Elegir otra ventana</button>
+    <button id="btnZonaPantalla" class="secundario">Cambiar la zona de la pantalla</button>
+    <button id="btnOlvidar" class="secundario pequeno">Olvidar lo aprendido</button>
+    <div class="teclas">
+      <kbd>1</kbd>–<kbd>6</kbd> elegir zona · <kbd>Supr</kbd> borrar la zona elegida<br>
+      En el espejo: <kbd>Z</kbd> volver aquí · <kbd>R</kbd> zona de la pantalla · <kbd>F</kbd> pantalla completa ·
+      <kbd>C</kbd> baraja de 4 colores · <kbd>V</kbd> imagen real / cartas dibujadas
+    </div>
+  </aside>
+</section>
+
+<div id="selector">
+  <div class="caja">
+    <strong>¿Qué carta es?</strong>
+    <div id="rejilla"></div>
+    <button id="btnCancelar" class="secundario pequeno">Cancelar</button>
+  </div>
+</div>
+
+<!-- 3. Espejo: solo se mira, sin botones -->
+<section id="espejo" class="pantalla">
+  <canvas id="lienzoEspejo"></canvas>
+  <div id="perdida">
+    <p>Se ha cortado la captura del programa.</p>
+    <button id="btnReanudar">Volver a elegir la ventana</button>
+  </div>
+</section>
+
+<video id="video" muted playsinline hidden></video>
+
+<script src="reconocer.js"></script>
+<script src="localizar.js"></script>
+<script src="numeros-mesa.js"></script>
+<script src="numeros.js"></script>
+<script src="estado.js"></script>
+<script src="prueba.js"></script>
+<script>
+(() => {
+  'use strict';
+  const R = window.Reconocer;
+
+  const ZONAS = [
+    { id: 'r1c',  nombre: 'Rival 1 · cartas',          color: '#e07a5f', cartas: true },
+    { id: 'r1d',  nombre: 'Rival 1 · nombre y fichas', color: '#f3b19c' },
+    { id: 'r2c',  nombre: 'Rival 2 · cartas',          color: '#a66bd3', cartas: true },
+    { id: 'r2d',  nombre: 'Rival 2 · nombre y fichas', color: '#d2b0ee' },
+    { id: 'mesa', nombre: 'Mesa',                      color: '#e6c36a', cartas: true },
+    { id: 'yo',   nombre: 'Mis cartas',                color: '#6fc3a0', cartas: true },
+  ];
+  const NOMBRE_CORTO = { r1c: 'Rival 1', r2c: 'Rival 2', mesa: 'Mesa', yo: 'Yo' };
+
+  const parametros = new URLSearchParams(location.search);
+  const prueba = parametros.has('prueba');
+  const archivoVideo = parametros.get('video');
+  const inicioVideo = Number(parametros.get('desde') || 0);
+  const SUFIJO = prueba ? '.prueba' : archivoVideo ? '.video' : '';
+  const CLAVE_ZONAS = 'pokerEspejo.zonas.v3' + SUFIJO;
+  const CLAVE_APRENDIDO = 'pokerEspejo.aprendido' + SUFIJO;
+  const CLAVE_OPCIONES = 'pokerEspejo.opciones';
+
+  const $ = (s) => document.querySelector(s);
+  // La captura llega a capturaVideo; el resto del programa lee de «video», que es solo la zona elegida de la pantalla.
+  const capturaVideo = $('#video');
+  const CLAVE_RECORTE = 'pokerEspejo.recorte' + SUFIJO;
+  let recorte = (() => { try { return JSON.parse(localStorage.getItem(CLAVE_RECORTE)); } catch { return null; } })();   // { x, y, w, h } en fracciones de la captura, o null = entera
+  const video = document.createElement('canvas');
+  const ctxFuente = video.getContext('2d');
+  Object.defineProperty(video, 'videoWidth', { get: () => video.width });
+  Object.defineProperty(video, 'videoHeight', { get: () => video.height });
+  Object.defineProperty(video, 'readyState', { get: () => capturaVideo.readyState });
+  let ultimaCopia = -1;
+  function actualizarFuente() {
+    const cw = capturaVideo.videoWidth, ch = capturaVideo.videoHeight;
+    if (!cw || capturaVideo.readyState < 2) return;
+    const t = capturaVideo.currentTime;
+    if (t === ultimaCopia && video.width) return;
+    ultimaCopia = t;
+    const z = recorte || { x: 0, y: 0, w: 1, h: 1 };
+    const sx = Math.round(z.x * cw), sy = Math.round(z.y * ch);
+    const sw = Math.max(1, Math.round(z.w * cw)), sh = Math.max(1, Math.round(z.h * ch));
+    if (video.width !== sw || video.height !== sh) { video.width = sw; video.height = sh; }
+    ctxFuente.drawImage(capturaVideo, sx, sy, sw, sh, 0, 0, sw, sh);
+  }
+  const lienzoAjuste = $('#lienzoAjuste');
+  const lienzoEspejo = $('#lienzoEspejo');
+  let flujo = null;
+  let vista = 'inicio';
+  let zonaActual = 0;
+
+  const leer = (clave, defecto) => { try { return JSON.parse(localStorage.getItem(clave)) ?? defecto; } catch { return defecto; } };
+  let zonas = leer(CLAVE_ZONAS, null) || {};
+  let aprendido = leer(CLAVE_APRENDIDO, { glifos: [], firmas: { r1c: [], r2c: [] } });
+  let opciones = leer(CLAVE_OPCIONES, { cuatroColores: false, imagenReal: false });
+  const guardarZonas = () => localStorage.setItem(CLAVE_ZONAS, JSON.stringify(zonas));
+  const guardarAprendido = () => localStorage.setItem(CLAVE_APRENDIDO, JSON.stringify(aprendido));
+  const guardarOpciones = () => localStorage.setItem(CLAVE_OPCIONES, JSON.stringify(opciones));
+  const todasHechas = () => ZONAS.every((z) => !z.cartas || zonas[z.id]);
+
+  R.crearPlantillas(aprendido.glifos);
+
+  function mostrar(nombre) {
+    vista = nombre;
+    document.querySelectorAll('.pantalla').forEach((p) => p.classList.toggle('activa', p.id === nombre));
+    if (nombre === 'ajuste') { pintarLista(); claveLeyendo = ''; }
+    if (nombre === 'espejo') moverRaton();
+    if (nombre === 'recorte') { recorteNuevo = recorte; arrastreRecorte = null; }
+  }
+
+  // ---------- Captura ----------
+  async function elegirFuente() {
+    $('#aviso').textContent = '';
+    try {
+      // ?video=archivo.mp4: usa un vídeo grabado en lugar de la pantalla (para probar).
+      if (archivoVideo) {
+        capturaVideo.srcObject = null;
+        capturaVideo.src = archivoVideo;
+        capturaVideo.loop = true;
+        if (inicioVideo) capturaVideo.currentTime = inicioVideo;
+        await capturaVideo.play();
+        mostrar(parametros.has('recorte') ? 'recorte' : 'espejo');
+        return;
+      }
+      const nuevo = prueba ? window.crearPrueba() : await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 30 }, cursor: 'never', displaySurface: 'monitor' },
+        audio: false,
+        selfBrowserSurface: 'exclude',
+        surfaceSwitching: 'include',
+      });
+      if (flujo) flujo.getTracks().forEach((t) => t.stop());
+      flujo = nuevo;
+      capturaVideo.srcObject = flujo;
+      await capturaVideo.play();
+      flujo.getVideoTracks()[0].addEventListener('ended', () => {
+        if (vista === 'espejo') $('#perdida').classList.add('visible');
+        else mostrar('inicio');
+      });
+      $('#perdida').classList.remove('visible');
+      // Al elegir pantalla se pasa por la zona (con la de la última vez ya marcada); en la prueba, directo.
+      mostrar(prueba ? 'espejo' : 'recorte');
+    } catch (e) {
+      $('#aviso').textContent = e && e.name === 'NotAllowedError'
+        ? 'No se ha elegido ninguna ventana. Vuelve a probar.'
+        : 'No se ha podido capturar la pantalla: ' + (e && e.message ? e.message : e);
+    }
+  }
+  $('#btnElegir').addEventListener('click', elegirFuente);
+  $('#btnOtra').addEventListener('click', elegirFuente);
+  $('#btnReanudar').addEventListener('click', elegirFuente);
+  $('#btnListo').addEventListener('click', () => mostrar('espejo'));
+
+  const hayImagen = () => { actualizarFuente(); return video.videoWidth > 0 && video.readyState >= 2; };
+
+  // ---------- Zona de la pantalla (recorte) ----------
+  const lienzoRecorte = $('#lienzoRecorte');
+  let marcoRecorte = null, arrastreRecorte = null, recorteNuevo = null;
+  function cambiarRecorte(z) {
+    recorte = z;
+    if (z) localStorage.setItem(CLAVE_RECORTE, JSON.stringify(z)); else localStorage.removeItem(CLAVE_RECORTE);
+    // Las zonas de dentro se vuelven a buscar en la imagen nueva.
+    zonas = {}; guardarZonas(); zonasCifras = null; ultimaBusqueda = null;
+    for (const k of Object.keys(lecturas)) delete lecturas[k];
+    for (const k of Object.keys(cifras)) delete cifras[k];
+    ultimaCopia = -1; video.width = 0;
+    buscarMesa();
+  }
+  function dibujarRecorteAjuste() {
+    const r = ajustarLienzo(lienzoRecorte);
+    const ctx = lienzoRecorte.getContext('2d');
+    const W = lienzoRecorte.width, H = lienzoRecorte.height;
+    ctx.fillStyle = '#050b08'; ctx.fillRect(0, 0, W, H);
+    const cw = capturaVideo.videoWidth, ch = capturaVideo.videoHeight;
+    if (!cw) return;
+    const m = 16 * r;
+    marcoRecorte = encajar(cw, ch, m, m, W - 2 * m, H - 2 * m);
+    const M = marcoRecorte;
+    ctx.drawImage(capturaVideo, M.x, M.y, M.w, M.h);
+    const z = arrastreRecorte ? normalizar(arrastreRecorte) : recorteNuevo;
+    if (z) {
+      const x = M.x + z.x * M.w, y = M.y + z.y * M.h, w = z.w * M.w, h = z.h * M.h;
+      ctx.fillStyle = 'rgba(0,0,0,.6)';
+      ctx.fillRect(M.x, M.y, M.w, y - M.y); ctx.fillRect(M.x, y + h, M.w, M.y + M.h - y - h);
+      ctx.fillRect(M.x, y, x - M.x, h); ctx.fillRect(x + w, y, M.x + M.w - x - w, h);
+      ctx.strokeStyle = '#e6c36a'; ctx.lineWidth = 3 * r; ctx.strokeRect(x, y, w, h);
+    }
+    $('#recorteInfo').textContent = z
+      ? `Zona elegida: ${Math.round(z.w * cw)} × ${Math.round(z.h * ch)} píxeles.`
+      : 'Ahora se mira la pantalla entera.';
+    $('#btnRecorteListo').disabled = !z;
+  }
+  function puntoEnCaptura(ev) {
+    const r = devicePixelRatio || 1;
+    const caja = lienzoRecorte.getBoundingClientRect();
+    const M = marcoRecorte, lim = (v) => Math.max(0, Math.min(1, v));
+    return { x: lim(((ev.clientX - caja.left) * r - M.x) / M.w), y: lim(((ev.clientY - caja.top) * r - M.y) / M.h) };
+  }
+  lienzoRecorte.addEventListener('pointerdown', (ev) => {
+    if (!marcoRecorte) return;
+    const p = puntoEnCaptura(ev);
+    arrastreRecorte = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    lienzoRecorte.setPointerCapture(ev.pointerId);
+  });
+  lienzoRecorte.addEventListener('pointermove', (ev) => {
+    if (!arrastreRecorte) return;
+    const p = puntoEnCaptura(ev);
+    arrastreRecorte.x1 = p.x; arrastreRecorte.y1 = p.y;
+  });
+  lienzoRecorte.addEventListener('pointerup', () => {
+    if (!arrastreRecorte) return;
+    const z = normalizar(arrastreRecorte);
+    arrastreRecorte = null;
+    if (z.w > 0.03 && z.h > 0.03) recorteNuevo = z;
+  });
+  $('#btnRecorteListo').addEventListener('click', () => {
+    const igual = recorte && recorteNuevo && ['x', 'y', 'w', 'h'].every((k) => Math.abs(recorte[k] - recorteNuevo[k]) < 1e-6);
+    if (!igual) cambiarRecorte(recorteNuevo);
+    mostrar('espejo');
+  });
+  $('#btnRecorteEntera').addEventListener('click', () => {
+    if (recorte) cambiarRecorte(null);
+    mostrar('espejo');
+  });
+  $('#btnZonaPantalla').addEventListener('click', () => mostrar('recorte'));
+
+  // ---------- Búsqueda automática de zonas (una vez por segundo) ----------
+  // Las zonas marcadas a mano (auto: false) no se tocan.
+  let ultimaBusqueda = null;
+  let zonasCifras = null;   // apuestas y bote (solo en mesas con perfil, como la mesa)
+  function buscarMesa() {
+    if (!hayImagen() || vista === 'inicio') return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    let a;
+    try { a = window.Localizar.analizar(video); } catch (e) { console.error(e); return; }
+    ultimaBusqueda = a;
+    const norm = (z) => ({
+      x: Math.max(0, z.x0 / vw), y: Math.max(0, z.y0 / vh),
+      w: Math.min(1, z.x1 / vw) - Math.max(0, z.x0 / vw), h: Math.min(1, z.y1 / vh) - Math.max(0, z.y0 / vh), auto: true,
+    });
+    const libre = (id) => !zonas[id] || zonas[id].auto;
+    const solapa = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y;
+    let cambio = false;
+    const poner = (id, z) => {
+      if (!libre(id)) return;
+      const antes = JSON.stringify(zonas[id]);
+      zonas[id] = z;
+      if (JSON.stringify(z) !== antes) { cambio = true; delete lecturas[id]; }
+    };
+
+    // Mesa conocida (perfil): las seis zonas de una vez.
+    if (a.perfil) {
+      zonasCifras = {};
+      for (const [id, zz] of Object.entries(a.cifras || {})) zonasCifras[id] = norm(zz);
+      for (const [id, zz] of Object.entries(a.zonas)) {
+        const z = norm(zz), p = zonas[id];
+        if (!p || !p.auto || Math.abs(p.x - z.x) > 0.005 || Math.abs(p.y - z.y) > 0.005 || Math.abs(p.w - z.w) > 0.005) poner(id, z);
+      }
+      if (cambio) { guardarZonas(); if (vista === 'ajuste') pintarLista(); }
+      return;
+    }
+    if (a.mesa) {
+      let z = norm(a.mesa);
+      const p = zonas.mesa;
+      // La mesa solo crece mientras siga en el mismo sitio (el flop no ocupa las 5 posiciones).
+      if (p && p.auto && solapa(p, z)) {
+        const x0 = Math.min(p.x, z.x), y0 = Math.min(p.y, z.y);
+        z = { x: x0, y: y0, w: Math.max(p.x + p.w, z.x + z.w) - x0, h: Math.max(p.y + p.h, z.y + z.h) - y0, auto: true };
+      }
+      if (!p || JSON.stringify(p) !== JSON.stringify(z)) poner('mesa', z);
+    }
+    if (a.yo) {
+      const z = norm(a.yo), p = zonas.yo;
+      if (!p || !p.auto || Math.abs(p.x - z.x) > 0.01 || Math.abs(p.y - z.y) > 0.01 || Math.abs(p.w - z.w) > 0.02) poner('yo', z);
+    }
+    // Asientos de los rivales: izquierda = rival 1, derecha = rival 2.
+    let asientos = (a.asientos || []).map((s) => ({ s, z: norm(s) }));
+    if (asientos.length > 2) asientos = [asientos[0], asientos[asientos.length - 1]];
+    const colocar = (id, s, z) => {
+      const p = zonas[id];
+      if (p && p.auto && Math.abs(p.x - z.x) < 0.01 && Math.abs(p.y - z.y) < 0.01) return;
+      poner(id, z);
+      // Placa con nombre y fichas: justo debajo de sus cartas.
+      const cx = (s.x0 + s.x1) / 2;
+      poner(id[0] + id[1] + 'd', norm({ x0: cx - 1.8 * a.cw, x1: cx + 1.8 * a.cw, y0: s.y1 - 0.1 * a.ch, y1: s.y1 + 0.75 * a.ch }));
+    };
+    if (asientos.length === 2) { colocar('r1c', asientos[0].s, asientos[0].z); colocar('r2c', asientos[1].s, asientos[1].z); }
+    else if (asientos.length === 1) {
+      const { s, z } = asientos[0];
+      const id = zonas.r1c && solapa(zonas.r1c, z) ? 'r1c' : zonas.r2c && solapa(zonas.r2c, z) ? 'r2c'
+        : (z.x + z.w / 2 < 0.5 ? 'r1c' : 'r2c');
+      colocar(id, s, z);
+    }
+    if (cambio) { guardarZonas(); if (vista === 'ajuste') pintarLista(); }
+  }
+  setInterval(buscarMesa, 1000);
+
+  // ---------- Lectura de las cartas (unas 6 veces por segundo) ----------
+  const lienzoLectura = document.createElement('canvas');
+  const ctxLectura = lienzoLectura.getContext('2d', { willReadFrequently: true });
+  const lecturas = {};    // lectura confirmada de cada zona
+  const pendientes = {};  // lectura nueva que aún no se ha repetido
+
+  const claveDe = (res) => res.cartas.map((c) => (c.r || '?') + (c.s || '?') + (c.ok ? '' : '~')).join(' ');
+
+  function leerTodo() {
+    if (!hayImagen() || vista === 'inicio') return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    for (const z of ZONAS) {
+      const r = zonas[z.id];
+      if (!z.cartas || !r) continue;
+      const sx = r.x * vw, sy = r.y * vh, sw = r.w * vw, sh = r.h * vh;
+      if (sw < 4 || sh < 4) continue;
+      const escala = Math.min(700 / Math.max(sw, sh), Math.max(1, 260 / sh));
+      const w = Math.max(1, Math.round(sw * escala)), h = Math.max(1, Math.round(sh * escala));
+      lienzoLectura.width = w; lienzoLectura.height = h;
+      ctxLectura.imageSmoothingQuality = 'high';
+      ctxLectura.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+      const img = ctxLectura.getImageData(0, 0, w, h);
+      const res = R.leerZona(img);
+      Object.assign(res, { escala, sx, sy });
+      // Superficie de carta (blanca, crema o gris atenuado): sirve para saber si las cartas siguen ahí
+      // aunque un rótulo o un resaltado (all-in, final de mano) no deje leerlas un momento.
+      {
+        const dd = img.data; let oc = 0, tot = 0;
+        for (let k = 0; k < dd.length; k += 16) {
+          const r = dd[k], g = dd[k + 1], b = dd[k + 2];
+          if (((r * 77 + g * 150 + b * 29) >> 8) > 100 && Math.max(r, g, b) - Math.min(r, g, b) < 90) oc++;
+          tot++;
+        }
+        res.ocupa = oc / tot;
+      }
+      if (z.id === 'r1c' || z.id === 'r2c') {
+        res.firma = R.firma(img);
+        // Cuánto blanco hay: en la mesa los dorsos tienen marco blanco (≈ 10-15 %) y sin cartas no hay casi nada (≤ 2 %).
+        const dd = img.data; let bl = 0, tot = 0;
+        for (let k = 0; k < dd.length; k += 16) {
+          const r = dd[k], g = dd[k + 1], b = dd[k + 2];
+          if (((r * 77 + g * 150 + b * 29) >> 8) > 175 && Math.max(r, g, b) - Math.min(r, g, b) < 80) bl++;
+          tot++;
+        }
+        res.blanco = bl / tot;
+      }
+      estabilizar(z.id, res);
+    }
+    leerCifras();
+    vigilarMano();
+  }
+
+  // Aprende solo cómo se ven los rivales: al repartir una mano nueva (cambian mis cartas)
+  // todos tienen cartas tapadas; si no veo mis cartas un rato, nadie tiene.
+  const autoFirmas = { r1c: [], r2c: [] };
+  let manoAnterior = '', tiempoSinCartas = 0, ultimoNada = 0;
+  function guardarAuto(estado) {
+    for (const id of ['r1c', 'r2c']) {
+      const L = lecturas[id];
+      if (!L || !L.firma || L.cartas.length) continue;
+      const lista = autoFirmas[id];
+      lista.push({ estado, v: L.firma });
+      if (lista.length > 12) lista.shift();
+    }
+  }
+  function vigilarMano() {
+    const yo = lecturas.yo;
+    const mias = yo ? yo.cartas.filter((c) => c.ok).map((c) => c.r + c.s).sort().join(' ') : '';
+    const ahora = performance.now();
+    if (mias && mias !== manoAnterior && yo.cartas.filter((c) => c.ok).length >= 2) {
+      manoAnterior = mias;
+      setTimeout(() => guardarAuto('tapadas'), 700);
+    }
+    if (!yo || !yo.cartas.length) {
+      if (!tiempoSinCartas) tiempoSinCartas = ahora;
+      if (ahora - tiempoSinCartas > 1500 && ahora - ultimoNada > 3000) { ultimoNada = ahora; guardarAuto('nada'); }
+    } else tiempoSinCartas = 0;
+  }
+  // ---------- Apuestas y bote ----------
+  const cifras = {};          // valor confirmado de cada cifra (número o null)
+  const cifrasPend = {};
+  function leerCifras() {
+    if (!zonasCifras) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    for (const [id, r] of Object.entries(zonasCifras)) {
+      const sx = r.x * vw, sy = r.y * vh, sw = r.w * vw, sh = r.h * vh;
+      if (sw < 4 || sh < 4) continue;
+      const e = 64 / sh;
+      const w = Math.max(1, Math.round(sw * e)), h = Math.max(1, Math.round(sh * e));
+      lienzoLectura.width = w; lienzoLectura.height = h;
+      ctxLectura.imageSmoothingQuality = 'high';
+      ctxLectura.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+      if (['r1', 'r2', 'yo'].includes(id) && ultimaBusqueda && window.Localizar.taparBotones) window.Localizar.taparBotones(ctxLectura, ultimaBusqueda, sx, sy, e);
+      const esFichas = id[0] === 'f';
+      const n = window.Numeros.leer(ctxLectura.getImageData(0, 0, w, h), id === 'bote', esFichas);
+      const v = n && n.ok ? n.valor : null;
+      // Igual que las cartas: un valor nuevo cuenta cuando sale dos veces seguidas.
+      // Las fichas no se borran por un fallo suelto (animaciones de la placa): hace falta ~2,5 s sin leerlas.
+      const p = cifrasPend[id];
+      if (p && p.v === v) p.n++; else cifrasPend[id] = { v, n: 1 };
+      const hacen = esFichas && v === null ? 15 : 2;
+      if (cifrasPend[id].n >= hacen) cifras[id] = v;
+    }
+  }
+  // ---------- Botón, turno y nivel de ciegas ----------
+  const estado = { boton: null, turno: null, nivel: null, tiempo: null, siguiente: null };
+  const estadoPend = {};
+  const ciegasNivel = {};     // nivel → { cp, cg, ante }: lo que se ha visto de cada nivel
+  let ultimaInfo = 0;
+  function confirmar(id, v, hacen = 2) {
+    const k = JSON.stringify(v), p = estadoPend[id];
+    if (p && p.k === k) p.n++; else estadoPend[id] = { k, n: 1 };
+    if (estadoPend[id].n >= hacen) estado[id] = v;
+  }
+  // Quién sigue sentado: el que tiene fichas (o va all-in).
+  const sentados = () => [['r1', 'f1'], ['r2', 'f2'], ['yo', 'fyo']].filter(([, f]) => cifras[f] != null).map(([id]) => id);
+  function leerEstado() {
+    const a = ultimaBusqueda;
+    if (!a || a.perfil !== 'mesa' || !window.EstadoMesa || !hayImagen() || vista === 'inicio') return;
+    const E = window.EstadoMesa;
+    // El botón solo cambia entre manos: si no se ve (lo tapa algo), se queda el último.
+    const b = E.boton(video, a);
+    if (b) confirmar('boton', b);
+    confirmar('turno', E.turno(video, a));
+    const ahora = performance.now();
+    if (ahora - ultimaInfo > 1000) {
+      ultimaInfo = ahora;
+      const i = E.info(video, a);
+      if (i) {
+        if (i.nivel != null) confirmar('nivel', i.nivel);
+        if (i.tiempo != null) estado.tiempo = i.tiempo;
+        if (i.siguiente) confirmar('siguiente', i.siguiente);
+      }
+      if (estado.nivel != null && estado.siguiente) ciegasNivel[estado.nivel + 1] = { ...estado.siguiente };
+    }
+    // Ciegas del nivel actual: antes de ver el flop, lo que han puesto la ciega pequeña y la grande (la grande, el doble).
+    const pos = E.posiciones(estado.boton, sentados());
+    if (estado.nivel != null && !(lecturas.mesa?.cartas || []).length) {
+      const quien = (rol) => Object.keys(pos).find((id) => pos[id].endsWith(rol));
+      const iCP = quien('CP'), iCG = quien('CG');
+      const cp = cifras[iCP], cg = cifras[iCG];
+      const hay = ciegasNivel[estado.nivel];
+      if (cp != null && cg === 2 * cp && (!hay || hay.ante == null)) {
+        // Ante: si nadie más ha apostado, el bote son las dos ciegas más un ante por jugador sentado.
+        const otros = sentados().filter((id) => id !== iCP && id !== iCG);
+        let ante = hay ? hay.ante : null;
+        if (cifras.bote != null && otros.every((id) => cifras[id] == null)) {
+          const resto = cifras.bote - cp - cg, n = sentados().length;
+          if (resto > 0 && n && resto % n === 0 && resto / n < cp) ante = resto / n;
+        }
+        ciegasNivel[estado.nivel] = { cp, cg, ante };
+      }
+    }
+  }
+  setInterval(leerEstado, 400);
+  const ciegasActuales = () => (estado.nivel != null ? ciegasNivel[estado.nivel] : null) || null;
+  const NOMBRE_POS = { BT: 'Botón', 'BT/CP': 'Botón · Ciega peq.', CP: 'Ciega peq.', CG: 'Ciega grande' };
+
+  const formatoCifra = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+  // Una lectura nueva solo se da por buena si sale igual dos veces seguidas (evita parpadeos al repartir).
+  function estabilizar(id, res) {
+    // Memoria: si ahora leo menos cartas que antes pero siguen ocupando casi lo mismo, es que algo las tapa
+    // o las resalta (all-in, final de mano): mantengo las que ya tenía.
+    const ant = lecturas[id];
+    if (ant && ant.ocupaBase != null && res.ocupa != null) {
+      const nAnt = ant.cartas.filter((c) => c.ok).length, nNue = res.cartas.filter((c) => c.ok).length;
+      // Con el resaltado del final de mano solo acepto la lectura nueva si trae cartas que antes no veía
+      // (el rival enseña las suyas); si no, mantengo las de antes.
+      const peor = nNue < nAnt || (res.resaltado && nAnt > 0 && nNue <= nAnt);
+      if (peor && res.ocupa > 0.6 * ant.ocupaBase) {
+        delete pendientes[id];
+        ant.firma = res.firma; ant.blanco = res.blanco;
+        return;
+      }
+    }
+    res.ocupaBase = res.ocupa;
+    const k = claveDe(res);
+    const p = pendientes[id];
+    if (p && p.k === k) p.n++; else pendientes[id] = { k, n: 1 };
+    const anterior = lecturas[id];
+    if (!anterior || pendientes[id].n >= 2 || claveDe(anterior) === k) lecturas[id] = res;
+    else { anterior.firma = res.firma; anterior.blanco = res.blanco; }
+  }
+  setInterval(leerTodo, 160);
+
+  const UMBRAL_FIRMA = 0.06;
+  window.__firmas = () => ({ r1: estadoRival('r1c'), r2: estadoRival('r2c'), auto: { r1: autoFirmas.r1c.length, r2: autoFirmas.r2c.length } });
+  // Qué tiene cada rival: cartas vistas, tapadas o ninguna.
+  function estadoRival(id) {
+    const L = lecturas[id];
+    if (!L) return { tipo: 'nada' };
+    if (L.cartas.length) return { tipo: 'vistas', L };
+    // Mesa conocida: basta con mirar si está el marco blanco de los dorsos.
+    if (ultimaBusqueda && ultimaBusqueda.perfil === 'mesa' && L.blanco != null) return { tipo: L.blanco > 0.06 ? 'tapadas' : 'nada' };
+    const firmas = (aprendido.firmas[id] || []).concat(autoFirmas[id] || []);
+    if (firmas.length && L.firma) {
+      let mejor = null, md = Infinity;
+      for (const f of firmas) { const d = R.distancia(f.v, L.firma); if (d < md) { md = d; mejor = f; } }
+      // Si solo sé cómo se ve «con cartas» y ahora se ve muy distinto, es que no tiene.
+      const hayNada = firmas.some((f) => f.estado === 'nada');
+      if (mejor.estado === 'tapadas' && !hayNada && md > UMBRAL_FIRMA) return { tipo: 'nada', md };
+      return { tipo: mejor.estado, md };
+    }
+    // Sin enseñar: si hay mano en juego (veo mis cartas), doy por hecho que tiene cartas tapadas.
+    const yo = lecturas.yo;
+    return { tipo: yo && yo.cartas.length ? 'tapadas' : 'nada' };
+  }
+
+  // Para comprobar desde la consola: lo que entiende el espejo ahora mismo.
+  const etq = (c) => c.ok ? c.r + c.s : '?';
+  window.__lectura = () => {
+    const rival = (id) => { const e = estadoRival(id); return e.tipo === 'vistas' ? e.L.cartas.map(etq) : e.tipo; };
+    return { r1: rival('r1c'), r2: rival('r2c'),
+      mesa: (lecturas.mesa?.cartas || []).map(etq), yo: (lecturas.yo?.cartas || []).map(etq),
+      apuestas: { r1: cifras.r1 ?? null, r2: cifras.r2 ?? null, yo: cifras.yo ?? null }, bote: cifras.bote ?? null,
+      fichas: { r1: cifras.f1 ?? null, r2: cifras.f2 ?? null, yo: cifras.fyo ?? null },
+      boton: estado.boton, posiciones: window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {},
+      turno: estado.turno, nivel: estado.nivel, tiempo: estado.tiempo, ciegas: ciegasActuales(), siguiente: estado.siguiente };
+  };
+
+  // ---------- Utilidades de dibujo ----------
+  function ajustarLienzo(lienzo) {
+    const r = devicePixelRatio || 1;
+    const w = Math.round(lienzo.clientWidth * r), h = Math.round(lienzo.clientHeight * r);
+    if (lienzo.width !== w || lienzo.height !== h) { lienzo.width = w; lienzo.height = h; }
+    return r;
+  }
+  function encajar(a, b, x, y, w, h) {
+    const e = Math.min(w / a, h / b);
+    const ww = a * e, hh = b * e;
+    return { x: x + (w - ww) / 2, y: y + (h - hh) / 2, w: ww, h: hh };
+  }
+  function rectRedondo(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  const colorPalo = (s) => {
+    if (opciones.cuatroColores) return { s: '#151515', h: '#c8102e', d: '#1f5fd1', c: '#178a3e' }[s];
+    return s === 'h' || s === 'd' ? '#c8102e' : '#151515';
+  };
+
+  // Rectángulo de una carta leída, en píxeles del vídeo.
+  const enVideo = (L, c) => ({ x: L.sx + c.x / L.escala, y: L.sy + c.y / L.escala, w: c.w / L.escala, h: c.h / L.escala });
+
+  function dibujarCarta(ctx, x, y, w, h, c, L, r) {
+    const radio = w * 0.09;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = h * 0.08; ctx.shadowOffsetY = h * 0.02;
+    rectRedondo(ctx, x, y, w, h, radio);
+    ctx.fillStyle = c === 'tapada' ? '#771313' : '#fdfcf8';
+    ctx.fill();
+    ctx.restore();
+
+    if (c === 'tapada') {
+      ctx.save();
+      rectRedondo(ctx, x + w * 0.08, y + w * 0.08, w * 0.84, h - w * 0.16, radio * 0.6);
+      ctx.strokeStyle = 'rgba(247,243,234,.75)'; ctx.lineWidth = Math.max(1, w * 0.025); ctx.stroke();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(247,243,234,.16)'; ctx.lineWidth = Math.max(1, w * 0.03);
+      for (let i = -h; i < w; i += w * 0.14) { ctx.beginPath(); ctx.moveTo(x + i, y); ctx.lineTo(x + i + h, y + h); ctx.stroke(); }
+      ctx.restore();
+      return;
+    }
+
+    if (!c.ok || opciones.imagenReal) {
+      // Dudosa: se enseña la imagen real de esa carta, para no perder información.
+      const v = enVideo(L, c);
+      ctx.save();
+      rectRedondo(ctx, x, y, w, h, radio); ctx.clip();
+      const e = Math.max(w / v.w, h / v.h);
+      ctx.drawImage(video, v.x, v.y, v.w, v.h, x, y, v.w * e, v.h * e);
+      ctx.restore();
+      if (!c.ok && !opciones.imagenReal) {
+        const t = w * 0.2;
+        ctx.beginPath(); ctx.arc(x + w - t * 0.9, y + t * 0.9, t * 0.6, 0, Math.PI * 2);
+        ctx.fillStyle = '#e6c36a'; ctx.fill();
+        ctx.fillStyle = '#1d1606'; ctx.font = `700 ${t * 0.8}px "Segoe UI", system-ui`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('?', x + w - t * 0.9, y + t * 0.95);
+        ctx.textAlign = 'left';
+      }
+      return;
+    }
+
+    const col = colorPalo(c.s);
+    ctx.fillStyle = col;
+    const tamValor = h * (c.r === '10' ? 0.24 : 0.28);
+    ctx.font = `700 ${tamValor}px "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const cxIndice = x + w * 0.2;
+    ctx.fillText(c.r, cxIndice, y + h * 0.05);
+    R.trazarPalo(ctx, c.s, cxIndice, y + h * 0.42, h * 0.15);
+    R.trazarPalo(ctx, c.s, x + w * 0.6, y + h * 0.66, h * 0.42);
+    ctx.textAlign = 'left';
+  }
+
+  function dibujarHueco(ctx, x, y, w, h, r) {
+    ctx.save();
+    rectRedondo(ctx, x, y, w, h, w * 0.09);
+    ctx.setLineDash([6 * r, 6 * r]);
+    ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1.5 * r; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Dibuja una fila de cartas centrada en una caja. huecos = mínimo de sitios a enseñar.
+  function dibujarFila(ctx, caja, cartas, huecos, L, r) {
+    const n = Math.max(huecos, cartas.length);
+    if (!n) return;
+    const proporcion = 0.714;
+    const ancho = Math.min(caja.h * proporcion, caja.w / (n + (n - 1) * 0.12));
+    const alto = ancho / proporcion;
+    const hueco = ancho * 0.12;
+    const total = n * ancho + (n - 1) * hueco;
+    let x = caja.x + (caja.w - total) / 2;
+    const y = caja.y + (caja.h - alto) / 2;
+    for (let i = 0; i < n; i++, x += ancho + hueco) {
+      if (i < cartas.length) dibujarCarta(ctx, x, y, ancho, alto, cartas[i], L, r);
+      else dibujarHueco(ctx, x, y, ancho, alto, r);
+    }
+  }
+
+  // Pastilla con una cifra (apuesta o bote), alineada a la derecha en x.
+  function dibujarCifra(ctx, titulo, valor, x, y, r, grande = false) {
+    if (valor == null) return 0;
+    const tam = (grande ? 20 : 16) * r;
+    ctx.font = `700 ${tam}px system-ui, sans-serif`;
+    const t = formatoCifra(valor);
+    const wNum = ctx.measureText(t).width;
+    ctx.font = `600 ${11 * r}px system-ui, sans-serif`;
+    const wTit = ctx.measureText(titulo.toUpperCase()).width;
+    const padX = 10 * r, alto = tam + 12 * r, ancho = padX * 2 + wTit + 8 * r + wNum;
+    const x0 = x - ancho, y0 = y - alto + 4 * r;
+    rectRedondo(ctx, x0, y0, ancho, alto, alto / 2);
+    ctx.fillStyle = grande ? 'rgba(230,195,106,.22)' : 'rgba(0,0,0,.35)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(230,195,106,.7)'; ctx.lineWidth = 1.5 * r; ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(232,239,233,.6)';
+    ctx.fillText(titulo.toUpperCase(), x0 + padX, y0 + alto / 2);
+    ctx.font = `700 ${tam}px system-ui, sans-serif`; ctx.fillStyle = '#f3d98b';
+    ctx.fillText(t, x0 + padX + wTit + 8 * r, y0 + alto / 2 + r);
+    ctx.textBaseline = 'alphabetic';
+    return ancho;
+  }
+  // Fichas que le quedan a un jugador: pastilla clara (no dorada, para no confundirla con la apuesta).
+  function dibujarFichas(ctx, valor, x, y, r) {
+    if (valor == null) return 0;
+    const tam = 16 * r;
+    const t = formatoCifra(valor);
+    ctx.font = `700 ${tam}px system-ui, sans-serif`;
+    const wNum = ctx.measureText(t).width;
+    ctx.font = `600 ${11 * r}px system-ui, sans-serif`;
+    const wTit = ctx.measureText('FICHAS').width;
+    const padX = 10 * r, alto = tam + 12 * r, ancho = padX * 2 + wTit + 8 * r + wNum;
+    const x0 = x - ancho, y0 = y - alto + 4 * r;
+    rectRedondo(ctx, x0, y0, ancho, alto, alto / 2);
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(232,239,233,.35)'; ctx.lineWidth = 1.5 * r; ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(232,239,233,.6)';
+    ctx.fillText('FICHAS', x0 + padX, y0 + alto / 2);
+    ctx.font = `700 ${tam}px system-ui, sans-serif`; ctx.fillStyle = '#ffffff';
+    ctx.fillText(t, x0 + padX + wTit + 8 * r, y0 + alto / 2 + r);
+    ctx.textBaseline = 'alphabetic';
+    return ancho;
+  }
+
+  function dibujarEtiqueta(ctx, texto, x, y, r, color = 'rgba(232,239,233,.5)') {
+    ctx.font = `600 ${12 * r}px system-ui, sans-serif`;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(texto.toUpperCase(), x, y);
+    return ctx.measureText(texto.toUpperCase()).width;
+  }
+  // Pastilla pequeña de texto (posición, turno), alineada a la izquierda en x. Devuelve su ancho.
+  function dibujarMarca(ctx, texto, x, y, r, fondo, borde, color) {
+    ctx.font = `700 ${11 * r}px system-ui, sans-serif`;
+    const t = texto.toUpperCase(), alto = 20 * r, ancho = ctx.measureText(t).width + 16 * r, y0 = y - alto + 5 * r;
+    rectRedondo(ctx, x, y0, ancho, alto, alto / 2);
+    ctx.fillStyle = fondo; ctx.fill();
+    ctx.strokeStyle = borde; ctx.lineWidth = 1.5 * r; ctx.stroke();
+    ctx.fillStyle = color; ctx.textBaseline = 'middle';
+    ctx.fillText(t, x + 8 * r, y0 + alto / 2 + 0.5 * r);
+    ctx.textBaseline = 'alphabetic';
+    return ancho;
+  }
+  // Nombre del jugador, su posición (botón, ciegas) y, si le toca hablar, «Le toca».
+  function dibujarCabecera(ctx, id, texto, x, y, r) {
+    const toca = estado.turno === id;
+    let xx = x + dibujarEtiqueta(ctx, texto, x, y, r, toca ? '#8fe3a8' : 'rgba(232,239,233,.5)') + 10 * r;
+    const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados())[id] : null;
+    if (pos) xx += dibujarMarca(ctx, NOMBRE_POS[pos], xx, y, r, pos.startsWith('BT') ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.08)',
+      pos.startsWith('BT') ? '#ffffff' : 'rgba(232,239,233,.35)', pos.startsWith('BT') ? '#10261b' : '#e8efe9') + 8 * r;
+    if (toca) dibujarMarca(ctx, id === 'yo' ? 'Te toca' : 'Le toca', xx, y, r, 'rgba(70,190,110,.3)', '#5fd38a', '#c9f5d6');
+  }
+
+  // parte: [desde, hasta] en fracciones del alto de la zona (p. ej. solo el nombre de la placa).
+  function dibujarRecorte(ctx, zona, caja, r, parte = [0, 1]) {
+    const z = zonas[zona];
+    if (!z) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const sw = z.w * vw, sh = z.h * vh * (parte[1] - parte[0]);
+    const d = encajar(sw, sh, caja.x, caja.y, caja.w, caja.h);
+    ctx.save();
+    rectRedondo(ctx, d.x, d.y, d.w, d.h, 10 * r); ctx.clip();
+    ctx.drawImage(video, z.x * vw, (z.y + z.h * parte[0]) * vh, sw, sh, d.x, d.y, d.w, d.h);
+    ctx.restore();
+  }
+
+  // ---------- Espejo ----------
+  function dibujarEspejo() {
+    const r = ajustarLienzo(lienzoEspejo);
+    const ctx = lienzoEspejo.getContext('2d');
+    const W = lienzoEspejo.width, H = lienzoEspejo.height;
+
+    const g = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#13472f');
+    g.addColorStop(1, '#051a11');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    if (!hayImagen()) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (!zonas.mesa && !zonas.yo) {
+      ctx.font = `500 ${18 * r}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(232,239,233,.6)';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('Buscando la mesa… (aparece en cuanto se reparten cartas)', W / 2, H / 2);
+      ctx.textAlign = 'left';
+      return;
+    }
+
+    const p = Math.round(Math.min(W, H) * 0.035);
+    const et = 18 * r;
+    const alto = H - 4 * p;
+    const hArriba = alto * 0.36, hMesa = alto * 0.28, hYo = alto * 0.36;
+    const medio = (W - 3 * p) / 2;
+
+    // Rivales: cartas arriba y su placa (nombre y fichas) debajo, en directo.
+    [['r1c', 'r1d', p], ['r2c', 'r2d', 2 * p + medio]].forEach(([c, d, x]) => {
+      const y = p;
+      const tieneDatos = !!zonas[d];
+      const hCartas = (hArriba - et) * (tieneDatos ? 0.66 : 1);
+      dibujarCabecera(ctx, c.slice(0, 2), NOMBRE_CORTO[c], x, y + 12 * r, r);
+      // Marco verde alrededor del jugador al que le toca.
+      if (estado.turno === c.slice(0, 2)) {
+        rectRedondo(ctx, x - p * 0.35, y - p * 0.35, medio + p * 0.7, hArriba + p * 0.5, 14 * r);
+        ctx.strokeStyle = 'rgba(95,211,138,.55)'; ctx.lineWidth = 2 * r; ctx.stroke();
+      }
+      const wAp = dibujarCifra(ctx, 'Apuesta', cifras[c.slice(0, 2)], x + medio, y + 14 * r, r);
+      const fichas = cifras[c[1] === '1' ? 'f1' : 'f2'];
+      dibujarFichas(ctx, fichas, x + medio - (wAp ? wAp + 8 * r : 0), y + 14 * r, r);
+      const e = estadoRival(c);
+      const caja = { x, y: y + et, w: medio, h: hCartas };
+      if (e.tipo === 'vistas') dibujarFila(ctx, caja, e.L.cartas, 2, e.L, r);
+      else if (e.tipo === 'tapadas') dibujarFila(ctx, caja, ['tapada', 'tapada'], 2, null, r);
+      else {
+        ctx.font = `500 ${15 * r}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(232,239,233,.35)';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('Sin cartas', x + medio / 2, caja.y + caja.h / 2); ctx.textAlign = 'left';
+      }
+      // Debajo, la placa en directo: si ya leo sus fichas, solo la mitad de arriba (nombre o tiempo que le queda).
+      if (tieneDatos) dibujarRecorte(ctx, d, { x, y: y + et + hCartas + p * 0.4, w: medio, h: hArriba - et - hCartas - p * 0.4 }, r,
+        fichas != null ? [0, 0.42] : [0, 1]);
+    });
+
+    const yMesa = 2 * p + hArriba;
+    const wMesa = dibujarEtiqueta(ctx, 'Mesa', p, yMesa + 12 * r, r);
+    // Nivel de ciegas: «Nivel 2 · Ciegas 15/30 · ante 5 · sube en 01:33 a 20/40».
+    if (estado.nivel != null) {
+      const c = ciegasActuales(), s = estado.siguiente;
+      const partes = [`Nivel ${estado.nivel}`];
+      if (c) partes.push(`Ciegas ${formatoCifra(c.cp)}/${formatoCifra(c.cg)}` + (c.ante ? ` · ante ${c.ante}` : ''));
+      if (s) partes.push(`sube${estado.tiempo ? ' en ' + estado.tiempo : ''} a ${formatoCifra(s.cp)}/${formatoCifra(s.cg)}` + (s.ante ? ` (ante ${s.ante})` : ''));
+      ctx.font = `600 ${13 * r}px system-ui, sans-serif`; ctx.fillStyle = 'rgba(243,217,139,.85)';
+      ctx.fillText(partes.join('  ·  '), p + wMesa + 14 * r, yMesa + 12 * r);
+    }
+    dibujarCifra(ctx, 'Bote', cifras.bote, W - p, yMesa + 14 * r, r, true);
+    dibujarFila(ctx, { x: p, y: yMesa + et, w: W - 2 * p, h: hMesa - et }, lecturas.mesa?.cartas || [], 5, lecturas.mesa, r);
+
+    const yYo = 3 * p + hArriba + hMesa;
+    dibujarCabecera(ctx, 'yo', 'Yo', p, yYo + 12 * r, r);
+    if (estado.turno === 'yo') {
+      rectRedondo(ctx, p * 0.65, yYo - p * 0.35, W - 1.3 * p, hYo + p * 0.5, 14 * r);
+      ctx.strokeStyle = 'rgba(95,211,138,.55)'; ctx.lineWidth = 2 * r; ctx.stroke();
+    }
+    const wApYo = dibujarCifra(ctx, 'Apuesta', cifras.yo, W - p, yYo + 14 * r, r);
+    dibujarFichas(ctx, cifras.fyo, W - p - (wApYo ? wApYo + 8 * r : 0), yYo + 14 * r, r);
+    dibujarFila(ctx, { x: p, y: yYo + et, w: W - 2 * p, h: hYo - et }, lecturas.yo?.cartas || [], 2, lecturas.yo, r);
+  }
+
+  let temporizadorRaton = 0;
+  function moverRaton() {
+    $('#espejo').classList.remove('sinCursor');
+    clearTimeout(temporizadorRaton);
+    temporizadorRaton = setTimeout(() => $('#espejo').classList.add('sinCursor'), 1500);
+  }
+  $('#espejo').addEventListener('pointermove', moverRaton);
+
+  // ---------- Ajuste de zonas ----------
+  let marco = null;
+  let arrastre = null;
+
+  function pintarLista() {
+    const caja = $('#listaZonas');
+    caja.innerHTML = '';
+    ZONAS.forEach((z, i) => {
+      const fila = document.createElement('div');
+      fila.className = 'zona' + (i === zonaActual ? ' actual' : '');
+      const marcada = !!zonas[z.id];
+      fila.innerHTML = `<span class="color" style="background:${z.color}"></span>
+        <span class="nombre">${i + 1}. ${z.nombre}</span>
+        <span class="estado ${marcada ? 'hecha' : ''}">${!marcada ? 'buscando…' : zonas[z.id].auto ? 'encontrada' : 'a mano'}</span>`;
+      fila.addEventListener('click', () => { zonaActual = i; pintarLista(); });
+      caja.appendChild(fila);
+    });
+    const lista = ZONAS.filter((z) => zonas[z.id]).length;
+    $('#btnListo').textContent = lista ? 'Ver el espejo' : 'Ver el espejo (aún buscando)';
+    const n = aprendido.glifos.length / 2, f = aprendido.firmas.r1c.length + aprendido.firmas.r2c.length;
+    $('#aprendidoInfo').textContent = n || f ? `Aprendido: ${Math.round(n)} cartas corregidas y ${f} ejemplos de rivales.` : '';
+  }
+
+  // Lista «Lo que leo ahora», con fichas que se pueden tocar para corregir.
+  let claveLeyendo = '';
+  function pintarLeyendo() {
+    const partes = ['r1c', 'r2c', 'mesa', 'yo'].map((id) => {
+      const L = lecturas[id];
+      return { id, L, k: L ? claveDe(L) : '-' };
+    });
+    const clave = partes.map((p) => p.id + ':' + p.k + ':' + (p.id[0] === 'r' ? estadoRival(p.id).tipo : '')).join('|') +
+      JSON.stringify(cifras) + JSON.stringify(estado);
+    if (clave === claveLeyendo) return;
+    claveLeyendo = clave;
+    const caja = $('#leyendo');
+    caja.innerHTML = '';
+    for (const { id, L } of partes) {
+      const fila = document.createElement('div');
+      fila.className = 'lectura';
+      fila.innerHTML = `<span>${NOMBRE_CORTO[id]}</span>`;
+      if (!zonas[id]) fila.innerHTML += '<span class="vacio">zona sin marcar</span>';
+      else if (!L || !L.cartas.length) {
+        const t = id[0] === 'r' ? estadoRival(id).tipo : 'nada';
+        fila.innerHTML += `<span class="vacio">${t === 'tapadas' ? 'cartas tapadas' : 'ninguna carta a la vista'}</span>`;
+      } else {
+        L.cartas.forEach((c, i) => {
+          const b = document.createElement('span');
+          b.className = 'ficha' + (c.s === 'h' || c.s === 'd' ? ' roja' : '') + (c.ok ? '' : ' dudosa');
+          b.textContent = c.ok ? c.r + R.SIMBOLO[c.s] : (c.r || '?') + (c.s ? R.SIMBOLO[c.s] : '?') + ' ?';
+          b.title = 'Tócala para decirme qué carta es';
+          b.addEventListener('click', () => abrirSelector(L, i));
+          fila.appendChild(b);
+        });
+      }
+      caja.appendChild(fila);
+    }
+    if (zonasCifras) {
+      const fila = document.createElement('div');
+      fila.className = 'lectura';
+      const f = (v) => v == null ? '—' : formatoCifra(v);
+      fila.innerHTML = `<span>Apuestas</span><span class="vacio">Rival 1: ${f(cifras.r1)} · Rival 2: ${f(cifras.r2)} · Yo: ${f(cifras.yo)} · Bote: ${f(cifras.bote)}</span>`;
+      caja.appendChild(fila);
+      const fila2 = document.createElement('div');
+      fila2.className = 'lectura';
+      fila2.innerHTML = `<span>Fichas</span><span class="vacio">Rival 1: ${f(cifras.f1)} · Rival 2: ${f(cifras.f2)} · Yo: ${f(cifras.fyo)}</span>`;
+      caja.appendChild(fila2);
+      const nom = { r1: 'Rival 1', r2: 'Rival 2', yo: 'Yo' };
+      const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
+      const c = ciegasActuales(), sg = estado.siguiente;
+      const fila3 = document.createElement('div');
+      fila3.className = 'lectura';
+      fila3.innerHTML = `<span>Partida</span><span class="vacio">Botón: ${estado.boton ? nom[estado.boton] : '—'}` +
+        ` · Posiciones: ${Object.keys(pos).length ? Object.entries(pos).map(([k, v]) => nom[k] + ' ' + NOMBRE_POS[v].toLowerCase()).join(', ') : '—'}` +
+        ` · Le toca: ${estado.turno ? nom[estado.turno] : 'nadie'}` +
+        ` · Nivel: ${estado.nivel ?? '—'}${c ? ` (ciegas ${c.cp}/${c.cg})` : ''}` +
+        `${sg ? ` · Sube${estado.tiempo ? ' en ' + estado.tiempo : ''} a ${sg.cp}/${sg.cg}${sg.ante ? ' (ante ' + sg.ante + ')' : ''}` : ''}</span>`;
+      caja.appendChild(fila3);
+    }
+  }
+
+  // Selector para enseñar una carta.
+  let aCorregir = null;
+  (function crearRejilla() {
+    const rej = $('#rejilla');
+    for (const s of R.PALOS) for (const v of R.RANGOS) {
+      const b = document.createElement('button');
+      b.textContent = v + R.SIMBOLO[s];
+      if (s === 'h' || s === 'd') b.className = 'roja';
+      b.addEventListener('click', () => corregir(v, s));
+      rej.appendChild(b);
+    }
+  })();
+  function abrirSelector(L, i) { aCorregir = L.cartas[i]; $('#selector').classList.add('visible'); }
+  $('#btnCancelar').addEventListener('click', () => $('#selector').classList.remove('visible'));
+  function corregir(v, s) {
+    const c = aCorregir;
+    $('#selector').classList.remove('visible');
+    if (!c) return;
+    const nuevos = [{ tipo: 'rango', etiqueta: v, v: Array.from(c.vr), a: c.ar }];
+    if (c.vs) nuevos.push({ tipo: 'palo', etiqueta: s, v: Array.from(c.vs), a: c.as });
+    for (const g of nuevos) { aprendido.glifos.push(g); R.aprender(g.tipo, g.etiqueta, g.v, g.a); }
+    if (aprendido.glifos.length > 800) aprendido.glifos = aprendido.glifos.slice(-800);
+    guardarAprendido();
+    Object.assign(c, { r: v, s, ok: true, d: 0 });
+    claveLeyendo = '';
+    pintarLista();
+  }
+
+  document.querySelectorAll('[data-firma]').forEach((b) => b.addEventListener('click', () => {
+    const [id, estado] = b.dataset.firma.split(':');
+    const L = lecturas[id];
+    if (!L || !L.firma) return;
+    const lista = aprendido.firmas[id] || (aprendido.firmas[id] = []);
+    lista.push({ estado, v: Array.from(L.firma) });
+    if (lista.length > 30) lista.shift();
+    guardarAprendido();
+    claveLeyendo = '';
+    pintarLista();
+  }));
+  $('#btnBuscar').addEventListener('click', () => {
+    zonas = {};
+    for (const k of Object.keys(lecturas)) delete lecturas[k];
+    guardarZonas();
+    pintarLista();
+  });
+  $('#btnOlvidar').addEventListener('click', () => {
+    aprendido = { glifos: [], firmas: { r1c: [], r2c: [] } };
+    guardarAprendido();
+    R.olvidar();
+    claveLeyendo = '';
+    pintarLista();
+  });
+
+  function dibujarAjuste() {
+    const r = ajustarLienzo(lienzoAjuste);
+    const ctx = lienzoAjuste.getContext('2d');
+    const W = lienzoAjuste.width, H = lienzoAjuste.height;
+    ctx.fillStyle = '#050b08';
+    ctx.fillRect(0, 0, W, H);
+    if (!hayImagen()) return;
+    const m = 16 * r;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    marco = encajar(vw, vh, m, m, W - 2 * m, H - 2 * m);
+    ctx.drawImage(video, marco.x, marco.y, marco.w, marco.h);
+    const aMarco = (x, y) => ({ x: marco.x + x / vw * marco.w, y: marco.y + y / vh * marco.h });
+
+    const dibujarRect = (z, color, nombre, fuerte) => {
+      const x = marco.x + z.x * marco.w, y = marco.y + z.y * marco.h;
+      const w = z.w * marco.w, h = z.h * marco.h;
+      ctx.fillStyle = color + (fuerte ? '30' : '18');
+      ctx.fillRect(x, y, w, h);
+      ctx.lineWidth = (fuerte ? 3 : 1.5) * r;
+      ctx.strokeStyle = color;
+      ctx.strokeRect(x, y, w, h);
+      if (fuerte) {
+        ctx.font = `600 ${12 * r}px system-ui, sans-serif`;
+        const tw = ctx.measureText(nombre).width + 12 * r;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y - 19 * r, tw, 19 * r);
+        ctx.fillStyle = '#10140f';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(nombre, x + 6 * r, y - 6 * r);
+      }
+    };
+    ZONAS.forEach((z, i) => { if (zonas[z.id]) dibujarRect(zonas[z.id], z.color, z.nombre, i === zonaActual); });
+    if (arrastre) {
+      const z = ZONAS[zonaActual];
+      dibujarRect(normalizar(arrastre), z.color, z.nombre, true);
+    }
+
+    // Lo que se ha leído, encima de cada carta.
+    for (const id of ['r1c', 'r2c', 'mesa', 'yo']) {
+      const L = lecturas[id];
+      if (!L) continue;
+      for (const c of L.cartas) {
+        const v = enVideo(L, c);
+        const a = aMarco(v.x, v.y), b = aMarco(v.x + v.w, v.y + v.h);
+        ctx.strokeStyle = c.ok ? '#8fd6a3' : '#f0a08a';
+        ctx.lineWidth = 2 * r;
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        const texto = c.ok ? c.r + R.SIMBOLO[c.s] : '?';
+        ctx.font = `700 ${12 * r}px system-ui, sans-serif`;
+        const tw = ctx.measureText(texto).width + 8 * r;
+        ctx.fillStyle = c.ok ? '#8fd6a3' : '#f0a08a';
+        ctx.fillRect(a.x, b.y, tw, 16 * r);
+        ctx.fillStyle = '#10140f'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(texto, a.x + 4 * r, b.y + 12 * r);
+      }
+    }
+  }
+
+  function puntoEnImagen(ev) {
+    const r = devicePixelRatio || 1;
+    const caja = lienzoAjuste.getBoundingClientRect();
+    const px = (ev.clientX - caja.left) * r, py = (ev.clientY - caja.top) * r;
+    const lim = (v) => Math.max(0, Math.min(1, v));
+    return { x: lim((px - marco.x) / marco.w), y: lim((py - marco.y) / marco.h) };
+  }
+  function normalizar(a) {
+    return { x: Math.min(a.x0, a.x1), y: Math.min(a.y0, a.y1), w: Math.abs(a.x1 - a.x0), h: Math.abs(a.y1 - a.y0) };
+  }
+  lienzoAjuste.addEventListener('pointerdown', (ev) => {
+    if (!marco) return;
+    const p = puntoEnImagen(ev);
+    arrastre = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+    lienzoAjuste.setPointerCapture(ev.pointerId);
+  });
+  lienzoAjuste.addEventListener('pointermove', (ev) => {
+    if (!arrastre) return;
+    const p = puntoEnImagen(ev);
+    arrastre.x1 = p.x; arrastre.y1 = p.y;
+  });
+  lienzoAjuste.addEventListener('pointerup', () => {
+    if (!arrastre) return;
+    const z = normalizar(arrastre);
+    arrastre = null;
+    if (z.w < 0.01 || z.h < 0.01) return;
+    const id = ZONAS[zonaActual].id;
+    zonas[id] = { ...z, auto: false };
+    delete lecturas[id];
+    guardarZonas();
+    const siguiente = ZONAS.findIndex((zz) => !zonas[zz.id]);
+    if (siguiente >= 0) zonaActual = siguiente;
+    pintarLista();
+  });
+
+  // ---------- Teclado ----------
+  addEventListener('keydown', (ev) => {
+    const k = ev.key.toLowerCase();
+    if (vista === 'espejo') {
+      if (k === 'z') mostrar('ajuste');
+      if (k === 'r') mostrar('recorte');
+      if (k === 'f') {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+      }
+      if (k === 'c') { opciones.cuatroColores = !opciones.cuatroColores; guardarOpciones(); }
+      if (k === 'v') { opciones.imagenReal = !opciones.imagenReal; guardarOpciones(); }
+    } else if (vista === 'recorte') {
+      if (k === 'enter' && recorteNuevo) $('#btnRecorteListo').click();
+    } else if (vista === 'ajuste') {
+      if ($('#selector').classList.contains('visible')) { if (k === 'escape') $('#selector').classList.remove('visible'); return; }
+      if (/^[1-6]$/.test(k)) { zonaActual = Number(k) - 1; pintarLista(); }
+      if (k === 'delete' || k === 'backspace') {
+        delete zonas[ZONAS[zonaActual].id]; delete lecturas[ZONAS[zonaActual].id]; guardarZonas(); pintarLista();
+      }
+      if (k === 'enter') mostrar('espejo');
+    }
+  });
+
+  // ---------- Bucle ----------
+  let ultimoPanel = 0;
+  function bucle(t) {
+    if (vista === 'ajuste') {
+      dibujarAjuste();
+      if (t - ultimoPanel > 400) { ultimoPanel = t; pintarLeyendo(); }
+    } else if (vista === 'espejo') dibujarEspejo();
+    else if (vista === 'recorte') dibujarRecorteAjuste();
+    requestAnimationFrame(bucle);
+  }
+  requestAnimationFrame(bucle);
+
+  if (prueba) {
+    $('#inicio p').textContent = 'Modo prueba: se usa una mesa inventada en lugar de la pantalla.';
+    $('#btnElegir').textContent = 'Empezar la prueba';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Solo se publica el espejo (GitHub Pages). Todo lo demás se queda en este ordenador:
+# capturas y vídeo de ejemplo, páginas de pruebas, servidor local, notas.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/reconocer.js
+!/localizar.js
+!/numeros-mesa.js
+!/numeros.js
+!/estado.js
+!/prueba.js
