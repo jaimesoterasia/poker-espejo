@@ -88,9 +88,58 @@
   #espejo { background: #06100c; }
   #lienzoEspejo { width: 100%; height: 100%; display: block; }
   #espejo.sinCursor, #espejo.sinCursor * { cursor: none; }
-  #perdida { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  #perdida { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 4;
     flex-direction: column; gap: 14px; background: rgba(6,16,12,.88); text-align: center; }
   #perdida.visible { display: flex; }
+
+  /* Panel: vista compacta con todos los datos en texto grande (panel.html o tecla P) */
+  #panel { background: radial-gradient(ellipse at 50% 45%, #14402c, #061a11 75%); overflow: auto;
+    justify-content: center; align-items: flex-start; padding: clamp(8px, 2.5vw, 20px); }
+  #panel.sinCursor, #panel.sinCursor * { cursor: none; }
+  .tablero { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: clamp(8px, 1.6vw, 12px); margin: auto 0; }
+  .tablero h3 { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--suave); }
+  .caja { background: rgba(3,14,9,.55); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; padding: clamp(10px, 2vw, 14px); }
+  .cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .nivel { color: #f3d98b; font-weight: 650; font-size: 14px; line-height: 1.35; }
+  .nivel small { display: block; color: var(--suave); font-weight: 500; font-size: 13px; }
+  .bote { display: flex; align-items: baseline; gap: 10px; padding: 6px 16px; border-radius: 999px;
+    background: rgba(230,195,106,.16); border: 1.5px solid rgba(230,195,106,.7); }
+  .bote span { font-size: 13px; font-weight: 700; color: #e6c36a; }
+  .bote strong { font-size: clamp(24px, 5vw, 32px); color: #f8e3a3; font-variant-numeric: tabular-nums; }
+  .rivales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 12px); }
+  .jug { display: flex; flex-direction: column; gap: 10px; transition: border-color .2s, box-shadow .2s; }
+  .jug.toca { border-color: #5fd38a; box-shadow: 0 0 0 2px rgba(95,211,138,.35) inset; }
+  .jug.fuera { opacity: .55; }
+  .jug .fila1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 24px; }
+  .jug .fila1 h3 { margin-right: 4px; font-size: 14px; color: var(--texto); }
+  .marca { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 9px; border: 1px solid rgba(232,239,233,.35); }
+  .marca.bt { background: #fff; color: #10261b; border-color: #fff; }
+  .marca.toca { background: rgba(70,190,110,.3); border-color: #5fd38a; color: #c9f5d6; }
+  .marca:empty { display: none; }
+  .nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .nums div { background: rgba(255,255,255,.05); border-radius: 10px; padding: 6px 10px; }
+  .nums dt { font-size: 12px; color: var(--suave); font-weight: 600; }
+  .nums dd { font-size: clamp(20px, 4.4vw, 26px); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .nums .apuesta { color: #f3d98b; }
+  .nums dd.vacio { color: rgba(232,239,233,.3); font-style: normal; font-weight: 600; }
+  .cartas { display: flex; gap: clamp(5px, 1.2vw, 8px); align-items: center; min-height: 64px; }
+  .mesa .cartas { justify-content: center; margin-top: 8px; }
+  .carta { width: clamp(44px, 10vw, 62px); aspect-ratio: 5 / 7; border-radius: 8px; background: #fdfcf8; color: #151515;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+    box-shadow: 0 3px 8px rgba(0,0,0,.4); font-family: "Segoe UI", system-ui, sans-serif; position: relative; }
+  .rivales .carta { width: clamp(36px, 8vw, 50px); }
+  .carta b { font-size: clamp(20px, 4.6vw, 28px); font-weight: 750; letter-spacing: -.04em; }
+  .carta i { font-style: normal; font-size: clamp(18px, 4.2vw, 26px); margin-top: 2px; }
+  .carta.dudosa::after { content: '?'; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%;
+    background: #e6c36a; color: #1d1606; font: 700 12px/18px system-ui; text-align: center; }
+  .carta.dorso { background: repeating-linear-gradient(45deg, #771313 0 5px, #8a1d1d 5px 10px); border: 2px solid rgba(247,243,234,.7); }
+  .carta.hueco { background: transparent; box-shadow: none; border: 1.5px dashed rgba(255,255,255,.16); }
+  .sinCartas { color: rgba(232,239,233,.4); font-size: 14px; }
+  .yo .cuerpo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .yo .cuerpo .nums { flex: 1; min-width: 220px; }
+  .yo .carta { width: clamp(52px, 12vw, 70px); }
+  #panelBuscando { text-align: center; color: rgba(232,239,233,.6); padding: 30px 10px; }
+  .tablero .pie { text-align: center; color: rgba(232,239,233,.3); font-size: 12px; }
 </style>
 </head>
 <body>
@@ -163,11 +212,30 @@
 <!-- 3. Espejo: solo se mira, sin botones -->
 <section id="espejo" class="pantalla">
   <canvas id="lienzoEspejo"></canvas>
-  <div id="perdida">
-    <p>Se ha cortado la captura del programa.</p>
-    <button id="btnReanudar">Volver a elegir la ventana</button>
+</section>
+
+<!-- 3b. Panel: lo mismo que el espejo, en pequeño y con todas las cifras en grande -->
+<section id="panel" class="pantalla">
+  <div class="tablero">
+    <header class="caja cab">
+      <div class="nivel" id="pNivel">Nivel —</div>
+      <div class="bote"><span>Bote</span><strong id="pBote">—</strong></div>
+    </header>
+    <div class="rivales">
+      <article class="caja jug" id="p-r1"></article>
+      <article class="caja jug" id="p-r2"></article>
+    </div>
+    <section class="caja mesa"><h3>Mesa</h3><div class="cartas" id="pMesa"></div></section>
+    <article class="caja jug yo" id="p-yo"></article>
+    <p id="panelBuscando">Buscando la mesa… (aparece en cuanto se reparten cartas)</p>
+    <p class="pie">P · ver la mesa dibujada · Z · zonas · R · zona de la pantalla · F · pantalla completa</p>
   </div>
 </section>
+
+<div id="perdida">
+  <p>Se ha cortado la captura del programa.</p>
+  <button id="btnReanudar">Volver a elegir la ventana</button>
+</div>
 
 <video id="video" muted playsinline hidden></video>
 
@@ -241,9 +309,12 @@
 
   R.crearPlantillas(aprendido.glifos);
 
+  // Panel: vista compacta (panel.html, ?panel o tecla P). Se recuerda la última elegida.
+  let modoPanel = parametros.has('panel') ? true : !!opciones.panel;
   function mostrar(nombre) {
     vista = nombre;
-    document.querySelectorAll('.pantalla').forEach((p) => p.classList.toggle('activa', p.id === nombre));
+    const seccion = nombre === 'espejo' && modoPanel ? 'panel' : nombre;
+    document.querySelectorAll('.pantalla').forEach((p) => p.classList.toggle('activa', p.id === seccion));
     if (nombre === 'ajuste') { pintarLista(); claveLeyendo = ''; }
     if (nombre === 'espejo') moverRaton();
     if (nombre === 'recorte') { recorteNuevo = recorte; arrastreRecorte = null; }
@@ -933,11 +1004,76 @@
 
   let temporizadorRaton = 0;
   function moverRaton() {
-    $('#espejo').classList.remove('sinCursor');
+    for (const s of ['#espejo', '#panel']) $(s).classList.remove('sinCursor');
     clearTimeout(temporizadorRaton);
-    temporizadorRaton = setTimeout(() => $('#espejo').classList.add('sinCursor'), 1500);
+    temporizadorRaton = setTimeout(() => { for (const s of ['#espejo', '#panel']) $(s).classList.add('sinCursor'); }, 1500);
   }
   $('#espejo').addEventListener('pointermove', moverRaton);
+  $('#panel').addEventListener('pointermove', moverRaton);
+
+  // ---------- Panel ----------
+  const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  for (const [id, nombre] of [['r1', 'Rival 1'], ['r2', 'Rival 2'], ['yo', 'Yo']]) {
+    const nums = `<dl class="nums"><div><dt>Fichas</dt><dd class="fichas">—</dd></div><div><dt>Apuesta</dt><dd class="apuesta">—</dd></div></dl>`;
+    $('#p-' + id).innerHTML = `<div class="fila1"><h3>${nombre}</h3><span class="marca pos"></span><span class="marca toca"></span></div>` +
+      (id === 'yo' ? `<div class="cuerpo"><div class="cartas"></div>${nums}</div>` : `<div class="cartas"></div>${nums}`);
+  }
+  function htmlCartas(cartas, huecos) {
+    const n = Math.max(huecos, cartas.length);
+    let h = '';
+    for (let i = 0; i < n; i++) {
+      const c = cartas[i];
+      if (!c) h += '<div class="carta hueco"></div>';
+      else if (c === 'tapada') h += '<div class="carta dorso"></div>';
+      else {
+        const col = c.s ? colorPalo(c.s) : '#151515';
+        h += `<div class="carta${c.ok ? '' : ' dudosa'}" style="color:${col}"><b>${escapar(c.r || '?')}</b><i>${c.s ? R.SIMBOLO[c.s] : ''}</i></div>`;
+      }
+    }
+    return h;
+  }
+  let clavePanel = '';
+  function pintarPanel() {
+    const hay = hayImagen() && (zonas.mesa || zonas.yo);
+    const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
+    const datos = { hay, pos, cifras, estado, colores: opciones.cuatroColores, c: ciegasActuales(),
+      r1: estadoRival('r1c'), r2: estadoRival('r2c'), mesa: lecturas.mesa?.cartas || [], yo: lecturas.yo?.cartas || [] };
+    const clave = JSON.stringify(datos, (k, v) => (k === 'L' ? (v ? claveDe(v) : null) : v));
+    if (clave === clavePanel) return;
+    clavePanel = clave;
+    $('#panelBuscando').style.display = hay ? 'none' : '';
+    for (const s of ['.cab', '.rivales', '.mesa', '.yo']) $('#panel ' + s).style.display = hay ? '' : 'none';
+    if (!hay) return;
+
+    const num = (el, v) => { el.textContent = v == null ? '—' : formatoCifra(v); el.classList.toggle('vacio', v == null); };
+    // Nivel de ciegas: «Nivel 4 · Ciegas 30/60» y debajo «sube en 01:50 a 40/80».
+    const s = estado.siguiente, c = datos.c;
+    let nivel = estado.nivel != null ? `Nivel ${estado.nivel}` : 'Nivel —';
+    if (c) nivel += ` · Ciegas ${formatoCifra(c.cp)}/${formatoCifra(c.cg)}` + (c.ante ? ` · ante ${c.ante}` : '');
+    const sube = s ? `sube${estado.tiempo ? ' en ' + estado.tiempo : ''} a ${formatoCifra(s.cp)}/${formatoCifra(s.cg)}` + (s.ante ? ` (ante ${s.ante})` : '') : '';
+    $('#pNivel').innerHTML = escapar(nivel) + (sube ? `<small>${escapar(sube)}</small>` : '');
+    num($('#pBote'), cifras.bote);
+
+    for (const [id, f, rival] of [['r1', 'f1', 'r1c'], ['r2', 'f2', 'r2c'], ['yo', 'fyo', null]]) {
+      const caja = $('#p-' + id);
+      num(caja.querySelector('.fichas'), cifras[f]);
+      num(caja.querySelector('.apuesta'), cifras[id]);
+      const p = pos[id];
+      const mPos = caja.querySelector('.pos');
+      mPos.textContent = p ? NOMBRE_POS[p] : ''; mPos.classList.toggle('bt', !!p && p.startsWith('BT'));
+      const toca = estado.turno === id;
+      caja.querySelector('.toca').textContent = toca ? (id === 'yo' ? 'Te toca' : 'Le toca') : '';
+      caja.classList.toggle('toca', toca);
+      const zc = caja.querySelector('.cartas');
+      if (rival) {
+        const e = datos[id];
+        caja.classList.toggle('fuera', e.tipo === 'nada');
+        zc.innerHTML = e.tipo === 'vistas' ? htmlCartas(e.L.cartas, 2) : e.tipo === 'tapadas' ? htmlCartas(['tapada', 'tapada'], 2)
+          : '<span class="sinCartas">Sin cartas</span>';
+      } else zc.innerHTML = htmlCartas(datos.yo, 2);
+    }
+    $('#pMesa').innerHTML = htmlCartas(datos.mesa, 5);
+  }
 
   // ---------- Ajuste de zonas ----------
   let marco = null;
@@ -1177,6 +1313,7 @@
       }
       if (k === 'c') { opciones.cuatroColores = !opciones.cuatroColores; guardarOpciones(); }
       if (k === 'v') { opciones.imagenReal = !opciones.imagenReal; guardarOpciones(); }
+      if (k === 'p') { modoPanel = !modoPanel; opciones.panel = modoPanel; guardarOpciones(); clavePanel = ''; mostrar('espejo'); }
     } else if (vista === 'recorte') {
       if (k === 'enter' && recorteNuevo) $('#btnRecorteListo').click();
     } else if (vista === 'ajuste') {
@@ -1195,7 +1332,10 @@
     if (vista === 'ajuste') {
       dibujarAjuste();
       if (t - ultimoPanel > 400) { ultimoPanel = t; pintarLeyendo(); }
-    } else if (vista === 'espejo') dibujarEspejo();
+    } else if (vista === 'espejo') {
+      if (!modoPanel) dibujarEspejo();
+      else if (t - ultimoPanel > 200) { ultimoPanel = t; pintarPanel(); }
+    }
     else if (vista === 'recorte') dibujarRecorteAjuste();
     requestAnimationFrame(bucle);
   }

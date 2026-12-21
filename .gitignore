@@ -4,6 +4,7 @@
 !/.gitignore
 !/.nojekyll
 !/index.html
+!/panel.html
 !/reconocer.js
 !/localizar.js
 !/numeros-mesa.js
