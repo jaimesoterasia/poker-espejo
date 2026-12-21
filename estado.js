@@ -82,7 +82,64 @@
     return res;
   }
 
-  // Posiciones: botón, ciega pequeña y ciega grande, en el orden de reparto (rival 1 → rival 2 → yo → rival 1).
+  // Botones de acción (cuando me toca). Cada botón tiene una línea (CHECK, FOLD) o dos (CALL / 30, BET / 60, RAISE A / 120).
+  // Devuelve { medio, derecho }, cada uno null (no hay botón) o { filas, letras, valor } con la cifra de la segunda línea.
+  function botones(fuente, a) {
+    if (!a || !a.botones || !window.Numeros) return null;
+    const W0 = fuente.videoWidth || fuente.naturalWidth || fuente.width, H0 = fuente.videoHeight || fuente.naturalHeight || fuente.height;
+    const res = {};
+    for (const [id, z0] of Object.entries(a.botones)) {
+      if (id === 'caja') continue;
+      const z = { x0: Math.max(0, z0.x0), y0: Math.max(0, z0.y0), x1: Math.min(W0, z0.x1), y1: Math.min(H0, z0.y1) };
+      res[id] = null;
+      if (z.x1 - z.x0 < 8 || z.y1 - z.y0 < 8) continue;
+      const img = recorte(fuente, z, 120), W = img.width, H = img.height, d = img.data;
+      // Fondo del botón: casi negro en su mayor parte (si no, no hay botón: es la mesa o las casillas de preacción).
+      let oscuro = 0;
+      const mask = new Uint8Array(W * H);
+      for (let i = 0, k = 0; i < W * H; i++, k += 4) {
+        const r = d[k], g = d[k + 1], b = d[k + 2], l = (r * 77 + g * 150 + b * 29) >> 8;
+        if (l < 45) oscuro++;
+        if (l > 170 && Math.max(r, g, b) - Math.min(r, g, b) < 60) mask[i] = 1;
+      }
+      if (oscuro < 0.45 * W * H) continue;
+      const lab = new Int32Array(W * H);
+      const { comps } = window.Reconocer.etiquetar(mask, W, 0, 0, W, H, lab, 0);
+      const signos = comps.filter((c) => c.area >= 6 && c.h >= 0.07 * H && c.h <= 0.4 * H && c.y0 > 0 && c.y1 < H - 1 && c.w <= 1.5 * c.h);
+      if (!signos.length) continue;
+      // Filas de texto por su centro vertical.
+      signos.sort((p, q) => (p.y0 + p.y1) - (q.y0 + q.y1));
+      const filas = [];
+      for (const c of signos) {
+        const cy = (c.y0 + c.y1) / 2, f = filas[filas.length - 1];
+        if (f && Math.abs(cy - f.cy) < 0.5 * Math.max(f.h, c.h)) { f.c.push(c); f.y0 = Math.min(f.y0, c.y0); f.y1 = Math.max(f.y1, c.y1); f.h = f.y1 - f.y0 + 1; }
+        else filas.push({ cy, y0: c.y0, y1: c.y1, h: c.h, c: [c] });
+      }
+      const buenas = filas.filter((f) => f.c.length >= 1);
+      if (!buenas.length) continue;
+      const r = { filas: buenas.length, letras: buenas[0].c.length, valor: null };
+      if (buenas.length >= 2) {
+        const f = buenas[buenas.length - 1], m = Math.round(0.35 * f.h);
+        const y0 = Math.max(0, f.y0 - m), y1 = Math.min(H, f.y1 + m + 1);
+        const sub = ctx.getImageData(0, y0, W, y1 - y0);
+        const n = window.Numeros.leer(sub);
+        if (n && n.ok) r.valor = n.valor;
+      }
+      res[id] = r;
+    }
+    res.caja = null;
+    const zc = a.botones.caja;
+    if (zc && (res.derecho || res.medio)) {
+      const z = { x0: Math.max(0, zc.x0), y0: Math.max(0, zc.y0), x1: Math.min(W0, zc.x1), y1: Math.min(H0, zc.y1) };
+      if (z.x1 - z.x0 > 8 && z.y1 - z.y0 > 4) {
+        const n = window.Numeros.leer(recorte(fuente, z, 64));
+        if (n && n.ok && typeof n.valor === 'number') res.caja = n.valor;
+      }
+    }
+    return res;
+  }
+
+  // Posiciones: botón  // Posiciones: botón, ciega pequeña y ciega grande, en el orden de reparto (rival 1 → rival 2 → yo → rival 1).
   // ocupados: jugadores que siguen en la mesa. Con dos, el botón es también la ciega pequeña.
   function posiciones(btn, ocupados) {
     const orden = ['r1', 'r2', 'yo'].filter((id) => ocupados.includes(id));
@@ -92,5 +149,5 @@
     return { [btn]: 'BT', [sig(1)]: 'CP', [sig(2)]: 'CG' };
   }
 
-  window.EstadoMesa = { boton, turno, info, posiciones };
+  window.EstadoMesa = { boton, turno, info, botones, posiciones };
 })();

@@ -40,6 +40,10 @@
   const INFO_MESA = {
     nivel: [0.2697, 1.4576, 0.3464, 1.5108], tiempo: [0.2743, 1.5069, 0.3418, 1.5680], siguiente: [0.3633, 1.5069, 0.4850, 1.5680],
   };
+  // Botones de acción de abajo a la derecha (solo cuando me toca): el del medio es CHECK o CALL + cifra;
+  // el de la derecha, BET + cifra o RAISE A + cifra. Medidos en los dos vídeos (misma posición respecto al aro).
+  // caja: la casilla con la cifra elegida para BET / RAISE (encima de los botones, a la izquierda de la barra).
+  const BOTONES_MESA = { medio: [0.872, 1.42, 1.024, 1.578], derecho: [1.035, 1.42, 1.188, 1.578], caja: [0.712, 1.325, 0.832, 1.41] };
   // Marcas: dónde puede estar el botón «D» de cada jugador y la barra de tiempo bajo su placa (le toca hablar).
   const MARCAS_MESA = {
     boton: { r1: [0.0562, 0.2821, 0.0787, 0.3294], r2: [0.9288, 0.2860, 0.9513, 0.3333], yo: [0.3755, 0.9211, 0.3979, 0.9684] },
@@ -150,7 +154,9 @@
       const info = {}, marcas = { boton: {}, turno: {} };
       for (const [id, f] of Object.entries(INFO_MESA)) info[id] = caja(f);
       for (const t of ['boton', 'turno']) for (const [id, f] of Object.entries(MARCAS_MESA[t])) marcas[t][id] = caja(f);
-      return { perfil: 'mesa', zonas, cifras, info, marcas, aro: { x0: ax, y0: ay, x1: ax + aw, y1: ay + ah }, cartas: [], grupos: [], asientos: [] };
+      const botones = {};
+      for (const [id, f] of Object.entries(BOTONES_MESA)) botones[id] = caja(f);
+      return { perfil: 'mesa', zonas, cifras, info, marcas, botones, aro: { x0: ax, y0: ay, x1: ax + aw, y1: ay + ah }, cartas: [], grupos: [], asientos: [] };
     }
 
     // 1. Caras de carta y su lectura a tamaño real.

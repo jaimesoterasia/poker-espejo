@@ -138,6 +138,16 @@
   .yo .cuerpo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .yo .cuerpo .nums { flex: 1; min-width: 220px; }
   .yo .carta { width: clamp(52px, 12vw, 70px); }
+  .acciones { border: 1px solid rgba(110,220,150,.55); background: rgba(40,120,70,.22); }
+  .acciones .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .acciones .acc { flex: 1; min-width: 110px; text-align: center; padding: 8px 6px; border-radius: 10px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); }
+  .acciones .acc small { display: block; font-size: 12px; letter-spacing: .08em; color: var(--suave); }
+  .acciones .acc b { display: block; font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .acciones .acc.call b { color: #f3d98b; } .acciones .acc.raise b { color: #8fe3a8; } .acciones .acc.bet b { color: #8fe3a8; }
+  .acciones .acc.check b { font-size: 22px; padding: 3px 0; }
+  .acciones .nota { margin-top: 8px; font-size: 14px; color: var(--suave); }
+  .acciones .nota b { color: #f3d98b; }
   .jugadas ol { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-top: 8px;
     max-height: 30vh; overflow: auto; }
   .jugadas li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 15px; }
@@ -236,6 +246,7 @@
       <article class="caja jug" id="p-r2"></article>
     </div>
     <section class="caja mesa"><h3>Mesa</h3><div class="cartas" id="pMesa"></div></section>
+    <section class="caja acciones" id="pAcciones"></section>
     <article class="caja jug yo" id="p-yo"></article>
     <section class="caja jugadas"><h3>Jugadas de la mano</h3><ol id="pJugadas"></ol></section>
     <p id="panelBuscando">Buscando la mesa… (aparece en cuanto se reparten cartas)</p>
@@ -623,7 +634,7 @@
     }
   }
   // ---------- Botón, turno y nivel de ciegas ----------
-  const estado = { boton: null, turno: null, nivel: null, tiempo: null, siguiente: null };
+  const estado = { boton: null, turno: null, nivel: null, tiempo: null, siguiente: null, acciones: null };
   const estadoPend = {};
   const ciegasNivel = {};     // nivel → { cp, cg, ante }: lo que se ha visto de cada nivel
   let ultimaInfo = 0;
@@ -641,7 +652,32 @@
     // El botón solo cambia entre manos: si no se ve (lo tapa algo), se queda el último.
     const b = E.boton(video, a);
     if (b) confirmar('boton', b);
-    confirmar('turno', E.turno(video, a));
+    const turnoAhora = E.turno(video, a);
+    confirmar('turno', turnoAhora);
+    // Botones de acción: solo cuentan cuando me toca (si no, lo de abajo son las casillas de preacción).
+    const bt = estado.turno === 'yo' || turnoAhora === 'yo' ? E.botones(video, a) : null;
+    let acc = null;
+    if (bt && (bt.medio || bt.derecho)) {
+      const m = bt.medio, dr = bt.derecho, antes = estado.acciones || {};
+      acc = {};
+      // Lo que me falta para igualar, según las apuestas de la mesa (lo que sale en CALL). Con eso se corrige
+      // la cifra del botón cuando el ratón la tapa, y se sabe si el botón del medio es CHECK o CALL.
+      const ap = (id) => (typeof cifras[id] === 'number' ? cifras[id] : 0);
+      const conocida = typeof cifras.bote === 'number';
+      let falta = conocida ? Math.max(ap('r1'), ap('r2')) - ap('yo') : null;
+      if (falta != null && typeof cifras.fyo === 'number') falta = Math.min(falta, cifras.fyo);
+      const hayCall = falta != null ? falta > 0 : !!(m && m.filas >= 2);
+      if (!hayCall && m) acc.check = true;
+      if (hayCall) acc.call = falta != null && falta > 0 ? falta : typeof m?.valor === 'number' ? m.valor : antes.call ?? null;
+      if (dr && dr.filas >= 2) {
+        const esRaise = hayCall || dr.letras >= 5;
+        // La casilla de encima repite la cifra: vale más que el botón, que suele tener el ratón encima.
+        const v = bt.caja ?? (typeof dr.valor === 'number' ? dr.valor : null);
+        acc[esRaise ? 'raise' : 'bet'] = v ?? antes[esRaise ? 'raise' : 'bet'] ?? null;
+      }
+      if (!Object.keys(acc).length) acc = null;
+    }
+    confirmar('acciones', acc, acc ? 2 : 3);
     const ahora = performance.now();
     if (ahora - ultimaInfo > 1000) {
       ultimaInfo = ahora;
@@ -736,7 +772,7 @@
       apuestas: { r1: cifras.r1 ?? null, r2: cifras.r2 ?? null, yo: cifras.yo ?? null }, bote: cifras.bote ?? null,
       fichas: { r1: cifras.f1 ?? null, r2: cifras.f2 ?? null, yo: cifras.fyo ?? null },
       boton: estado.boton, posiciones: window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {},
-      turno: estado.turno, nivel: estado.nivel, tiempo: estado.tiempo, ciegas: ciegasActuales(), siguiente: estado.siguiente };
+      turno: estado.turno, nivel: estado.nivel, tiempo: estado.tiempo, ciegas: ciegasActuales(), siguiente: estado.siguiente, acciones: estado.acciones };
   };
 
   // ---------- Utilidades de dibujo ----------
@@ -1055,6 +1091,7 @@
     clavePanel = clave;
     $('#panelBuscando').style.display = hay ? 'none' : '';
     for (const s of ['.cab', '.rivales', '.mesa', '.yo', '.jugadas']) $('#panel ' + s).style.display = hay ? '' : 'none';
+    $('#pAcciones').style.display = hay && estado.acciones ? '' : 'none';
     if (!hay) return;
 
     const num = (el, v) => { el.textContent = v == null ? '—' : formatoCifra(v); el.classList.toggle('vacio', v == null); };
@@ -1085,6 +1122,20 @@
       } else zc.innerHTML = htmlCartas(datos.yo, 2);
     }
     $('#pMesa').innerHTML = htmlCartas(datos.mesa, 5);
+    // Lo que ofrecen mis botones cuando me toca: CHECK o CALL y cuánto; BET o RAISE A y cuánto; y el bote.
+    const ac = estado.acciones;
+    if (ac) {
+      const cifraAcc = (v) => (v == null ? '…' : formatoCifra(v));
+      const cajas = [];
+      if (ac.check) cajas.push('<div class="acc check"><small>PASAR</small><b>CHECK</b></div>');
+      if (ac.call !== undefined) cajas.push(`<div class="acc call"><small>CALL (IGUALAR)</small><b>${cifraAcc(ac.call)}</b></div>`);
+      if (ac.bet !== undefined) cajas.push(`<div class="acc bet"><small>BET (APOSTAR)</small><b>${cifraAcc(ac.bet)}</b></div>`);
+      if (ac.raise !== undefined) cajas.push(`<div class="acc raise"><small>RAISE A (SUBIR A)</small><b>${cifraAcc(ac.raise)}</b></div>`);
+      let nota = `Bote ahora: <b>${cifras.bote == null ? '—' : formatoCifra(cifras.bote)}</b>`;
+      if (typeof ac.call === 'number' && typeof cifras.bote === 'number') nota += ` · si haces call queda en <b>${formatoCifra(cifras.bote + ac.call)}</b>` +
+        ` (pagas ${formatoCifra(ac.call)} para ganar ${formatoCifra(cifras.bote)})`;
+      $('#pAcciones').innerHTML = '<h3>Te toca · tus opciones</h3><div class="fila">' + cajas.join('') + `</div><p class="nota">${nota}</p>`;
+    }
     const lista = $('#pJugadas');
     lista.innerHTML = jugadas.length ? jugadas.map((j) => `<li class="${j.clase}"><span>${escapar(j.texto)}</span>` +
       (j.bote != null && j.clase !== 'mano' ? `<b>bote ${formatoCifra(j.bote)}</b>` : '') + '</li>').join('')
@@ -1099,20 +1150,41 @@
   let mano = { clave: '', calle: 0, apuestas: {}, rivales: {} };
   const QUIEN = { r1: 'Rival 1', r2: 'Rival 2', yo: 'Yo' };
   const VERBOS = {
-    cp: ['pone la ciega pequeña', 'pongo la ciega pequeña'], cg: ['pone la ciega grande', 'pongo la ciega grande'],
-    apuesta: ['apuesta', 'apuesto'], iguala: ['iguala', 'igualo'], sube: ['sube a', 'subo a'], pone: ['pone', 'pongo'],
+    cp: 'ciega pequeña', cg: 'ciega grande', apuesta: 'BET', iguala: 'CALL', sube: 'RAISE A', pone: 'CALL all-in',
   };
   const txtCarta = (c) => c.r + R.SIMBOLO[c.s];
-  function anotar(texto, clase = '') {
-    jugadas.push({ texto, clase, bote: cifras.bote ?? null, t: performance.now() });
+  function anotar(texto, clase = '', quien = null, donde = jugadas.length) {
+    jugadas.splice(donde, 0, { texto, clase, quien, bote: cifras.bote ?? null, t: performance.now() });
     if (jugadas.length > 60) jugadas.shift();
+  }
+  const pilas = () => ({ r1: cifras.f1, r2: cifras.f2, yo: cifras.fyo });
+  // Al cerrar una ronda de apuestas: lo que ha bajado la pila de cada uno es lo que ha puesto en esa ronda.
+  // Sirve para no perder un CALL que cierra la ronda: su ficha se ve una décima de segundo y se va al bote.
+  function cerrarRonda(c) {
+    const apuestas = { ...c.apuestas };
+    const nuevas = [];
+    for (const id of ['r1', 'r2', 'yo']) {
+      const antes = c.pila[id], ahora = pilas()[id];
+      if (typeof antes !== 'number' || typeof ahora !== 'number' || mano.fuera[id]) continue;
+      const total = (c.base[id] || 0) + antes - ahora, ya = apuestas[id] || 0;
+      if (total > ya && total <= antes + (c.base[id] || 0)) nuevas.push([id, total]);
+    }
+    let donde = c.donde;
+    for (const [id, total] of nuevas.sort((p, q) => p[1] - q[1])) {
+      const otros = Math.max(0, ...Object.entries(apuestas).filter(([o]) => o !== id).map(([, v]) => v || 0));
+      const verbo = !otros ? 'apuesta' : total === otros ? 'iguala' : total > otros ? 'sube' : 'pone';
+      anotar(`${QUIEN[id]} · ${VERBOS[verbo]} ${formatoCifra(total)}`, id === 'yo' ? 'yo' : '', id, donde);
+      jugadas[donde].bote = c.bote; donde++;
+      apuestas[id] = total;
+    }
   }
   function seguirMano() {
     if (!hayImagen() || vista === 'inicio' || !zonasCifras) return;
     const mias = (lecturas.yo?.cartas || []).filter((c) => c.ok);
     const clave = mias.length >= 2 ? mias.map((c) => c.r + c.s).sort().join(' ') : '';
     if (clave && clave !== mano.clave) {
-      mano = { clave, calle: 0, apuestas: {}, rivales: {}, fuera: {}, fin: false, sinMias: 0 };
+      mano = { clave, calle: 0, apuestas: {}, rivales: {}, fuera: {}, fin: false, sinMias: 0, turno: undefined, pendCheck: null,
+        pila: pilas(), base: { r1: cifras.r1 || 0, r2: cifras.r2 || 0, yo: cifras.yo || 0 }, cierre: null };
       jugadas.length = 0;
       anotar(`Mano nueva · tus cartas ${mias.map(txtCarta).join(' ')}`, 'mano');
     }
@@ -1125,7 +1197,7 @@
     if (mias.length < 2) {
       if (!mano.sinMias) mano.sinMias = ahora;
       const rivalSigue = ['r1', 'r2'].some((id) => mano.rivales[id] === 'tapadas' || mano.rivales[id] === 'vistas');
-      if (ahora - mano.sinMias > 1200 && !mano.fuera.yo && rivalSigue) { mano.fuera.yo = true; anotar('Yo me retiro', 'fuera'); }
+      if (ahora - mano.sinMias > 1200 && !mano.fuera.yo && rivalSigue) { mano.fuera.yo = true; anotar('Yo · FOLD', 'fuera', 'yo'); }
     } else mano.sinMias = 0;
     // El bote se actualiza un poco después que la apuesta: se corrige en la última jugada.
     const ult = jugadas[jugadas.length - 1];
@@ -1133,8 +1205,15 @@
 
     const mesa = (lecturas.mesa?.cartas || []).filter((c) => c.ok);
     const n = mesa.length >= 5 ? 5 : mesa.length >= 4 ? 4 : mesa.length >= 3 ? 3 : 0;
+    if (mano.cierre && ahora - mano.cierre.t > 700) {
+      const c = mano.cierre; mano.cierre = null;
+      cerrarRonda(c);
+      mano.pila = pilas(); mano.base = {};
+    }
     if (n > mano.calle) {
       const nuevas = n === 3 || mano.calle === 0 ? mesa.slice(0, n) : mesa.slice(mano.calle, n);
+      if (mano.cierre) { cerrarRonda(mano.cierre); mano.cierre = null; }
+      mano.cierre = { t: ahora, donde: jugadas.length, pila: mano.pila, base: mano.base, apuestas: mano.apuestas, bote: cifras.bote ?? null };
       anotar(`${{ 3: 'Flop', 4: 'Turn', 5: 'River' }[n]} ${nuevas.map(txtCarta).join(' ')}`, 'calle');
       mano.calle = n; mano.apuestas = {};
     }
@@ -1160,18 +1239,45 @@
       else if (v === otros) verbo = 'iguala';
       else verbo = v > otros ? 'sube' : 'pone';
       const ciega = verbo === 'cp' || verbo === 'cg';
-      anotar(`${QUIEN[id]} ${VERBOS[verbo][id === 'yo' ? 1 : 0]} ${formatoCifra(v)}`, ciega ? 'mano' : id === 'yo' ? 'yo' : '');
+      anotar(`${QUIEN[id]} · ${VERBOS[verbo]} ${formatoCifra(v)}`, ciega ? 'mano' : id === 'yo' ? 'yo' : '', id);
       mano.apuestas[id] = v;
     }
     for (const id of ['r1', 'r2']) {
       const e = estadoRival(id + 'c'), antes = mano.rivales[id];
       // Solo cuenta con mis cartas aún en la mesa: al acabar la mano se van las de todos.
-      if (antes === 'tapadas' && e.tipo === 'nada' && mias.length >= 2 && !mano.fuera[id]) { mano.fuera[id] = true; anotar(`${QUIEN[id]} se retira`, 'fuera'); }
+      if (antes === 'tapadas' && e.tipo === 'nada' && mias.length >= 2 && !mano.fuera[id]) { mano.fuera[id] = true; anotar(`${QUIEN[id]} · FOLD`, 'fuera', id); }
       if (e.tipo === 'vistas' && antes !== 'vistas') {
         const vistas = e.L.cartas.filter((cc) => cc.ok);
-        if (vistas.length) anotar(`${QUIEN[id]} enseña ${vistas.map(txtCarta).join(' ')}`);
+        if (vistas.length) {
+          // Enseñar las cartas cierra la última ronda (el CALL del river se ve muy poco).
+          if (!mano.enseñado && !mano.cierre) mano.cierre = { t: ahora, donde: jugadas.length, pila: mano.pila, base: mano.base, apuestas: { ...mano.apuestas }, bote: cifras.bote ?? null };
+          mano.enseñado = true;
+          anotar(`${QUIEN[id]} enseña ${vistas.map(txtCarta).join(' ')}`, '', id);
+        }
       }
       mano.rivales[id] = e.tipo;
+    }
+    // CHECK: no mueve fichas, así que se deduce del turno. Si el turno pasa de un jugador a otro sin que ese jugador
+    // ponga fichas ni tire las cartas, y nadie le había apostado más que él, ha pasado.
+    const t = estado.turno;
+    if (t !== mano.turno) {
+      const x = mano.turno;
+      if (x && t !== x) {
+        const suya = mano.apuestas[x] || 0;
+        const masAlta = Math.max(0, ...Object.values(mano.apuestas));
+        if (masAlta <= suya) mano.pendCheck = { id: x, t: ahora, desde: mano.inicioTurno ?? jugadas.length, n: jugadas.length, bote: cifras.bote ?? null };
+      }
+      mano.turno = t; mano.inicioTurno = jugadas.length;
+    }
+    const pc = mano.pendCheck;
+    if (pc && ahora - pc.t > 1500) {
+      mano.pendCheck = null;
+      const actuo = jugadas.slice(pc.desde).some((j) => j.quien === pc.id);
+      const sigue = pc.id === 'yo' ? mias.length >= 2 : ['tapadas', 'vistas'].includes(mano.rivales[pc.id]);
+      if (!actuo && !mano.fuera[pc.id] && sigue && estado.turno !== pc.id) {
+        anotar(`${QUIEN[pc.id]} · CHECK`, pc.id === 'yo' ? 'yo' : '', pc.id, pc.n);
+        jugadas[pc.n].bote = pc.bote;
+      }
     }
   }
   setInterval(seguirMano, 300);
