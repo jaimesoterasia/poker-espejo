@@ -138,7 +138,7 @@
   @media (max-height: 860px) { .tablero .pie { display: none; } .yo .cartas { min-height: 0; } #panel .yo .carta { width: 52px; } #panel .mesa .carta { width: 48px; } }
   .hud { font-size: 12.5px; color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
   .hud b { color: var(--texto); }
-  .bb { font-weight: 500; white-space: nowrap; } .rivales .bb { display: block; font-size: 11px; } .rivales .bb:empty::after { content: '\00a0'; }
+  .bb { font-weight: 500; white-space: nowrap; } .yo .bb:not(:empty)::before { content: '· '; } .rivales .bb { display: block; font-size: 11px; } .rivales .bb:empty::after { content: '\00a0'; }
   .marca.toca.prisa { background: #b3261e; border-color: #ff8a80; color: #fff; }
   .mano { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 15px; color: var(--suave); }
   .mano b { color: #f3d98b; } .mano:empty { display: none; }
@@ -175,6 +175,64 @@
   .jugadas .vacia { color: rgba(232,239,233,.35); font-size: 14px; padding: 4px 8px; }
   #panelBuscando { text-align: center; color: rgba(232,239,233,.6); padding: 30px 10px; }
   .tablero .pie { text-align: center; color: rgba(232,239,233,.3); font-size: 12px; }
+  /* Un cuarto de pantalla: apaisado (media pantalla de ancho y media de alto) o en columna (un cuarto de ancho).
+     --u es «un píxel del diseño»: todo crece o encoge con la ventana, así que siempre cabe entero y sin desplazarse. */
+  @media (max-height: 560px) and (min-aspect-ratio: 5/4), (max-width: 540px) {
+    #panel { --u: min(100vw / 740, 100vh / 294); padding: calc(5 * var(--u)); overflow: hidden; }
+    #panel .tablero { display: grid; max-width: none; height: 100%; min-height: 0; gap: calc(4 * var(--u));
+      grid-template: "av av av av" auto "cab cab cab ju" auto "r1 r1 r2 ju" minmax(0, 1fr) "me yo yo ju" minmax(0, 1.08fr) "ac ac ac ju" auto "bu bu bu bu" auto / 37fr 13fr 50fr 37fr; }
+    #panel .tablero > p:first-child { grid-area: av; font-size: calc(12 * var(--u)) !important; margin: 0 !important; }
+    #panel .rivales { display: contents; }
+    #p-r1 { grid-area: r1; } #p-r2 { grid-area: r2; } #p-yo { grid-area: yo; } #panel .mesa { grid-area: me; } #panel .cab { grid-area: cab; }
+    #panel .acciones { grid-area: ac; } #panel .jugadas { grid-area: ju; } #panel #panelBuscando { grid-area: bu; padding: calc(8 * var(--u)); font-size: calc(13 * var(--u)); }
+    #panel .pie, #panel .mesa h3, #panel .acciones h3 { display: none; }
+    #panel .caja { border-radius: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(7 * var(--u)); min-width: 0; min-height: 0; }
+    #panel h3 { font-size: calc(11.5 * var(--u)); line-height: 1.2; margin: 0; white-space: nowrap; }
+    #panel .cab { gap: calc(8 * var(--u)); padding-block: calc(2 * var(--u)); }
+    #panel .nivel { font-size: calc(12 * var(--u)); line-height: 1.2; } #panel .nivel small { font-size: calc(10.5 * var(--u)); }
+    #panel .premio { height: calc(15 * var(--u)); }
+    #panel .bote { padding: calc(1 * var(--u)) calc(11 * var(--u)); gap: calc(6 * var(--u)); border-width: 1px; }
+    #panel .bote span { font-size: calc(11 * var(--u)); } #panel .bote strong { font-size: calc(21 * var(--u)); line-height: 1.2; }
+    #panel .jug { gap: calc(3 * var(--u)); justify-content: space-between; }
+    #panel .jug .fila1, #panel .jug .fila2 { min-height: calc(16 * var(--u)); gap: calc(4 * var(--u)); flex-wrap: nowrap; }
+    #panel .nombre { height: calc(15 * var(--u)); }
+    #panel .marca { font-size: calc(9.8 * var(--u)); line-height: 1.2; padding: calc(1.5 * var(--u)) calc(6 * var(--u)); white-space: nowrap; }
+    #panel .hud { font-size: calc(10.5 * var(--u)); }
+    #panel .cuerpo { display: flex; flex-wrap: nowrap; gap: calc(7 * var(--u)); align-items: center; }
+    #panel .cartas { min-height: 0; gap: calc(3 * var(--u)); }
+    #panel .carta { width: calc(27 * var(--u)); border-radius: calc(4 * var(--u)); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+    #panel .carta b { font-size: calc(16 * var(--u)); } #panel .carta i { font-size: calc(14 * var(--u)); margin-top: 0; }
+    #panel .mesa { padding-inline: calc(4 * var(--u)); } #panel .mesa .carta, #panel .yo .carta { width: calc(34 * var(--u)); }
+    #panel .mesa .carta b, #panel .yo .carta b { font-size: calc(20 * var(--u)); } #panel .mesa .carta i, #panel .yo .carta i { font-size: calc(17 * var(--u)); }
+    #panel .carta.dudosa::after { width: calc(11 * var(--u)); height: calc(11 * var(--u)); top: calc(-3 * var(--u)); right: calc(-3 * var(--u)); font: 700 calc(9 * var(--u))/calc(11 * var(--u)) system-ui; }
+    #panel .sinCartas { width: calc(57 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: 1.2; }
+    #panel .nums { flex: 1; min-width: 0; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: calc(4 * var(--u)); }
+    #panel .nums div { position: relative; border-radius: calc(5 * var(--u)); padding: calc(2 * var(--u)) calc(6 * var(--u)); }
+    #panel .nums dt { font-size: calc(9.8 * var(--u)); line-height: 1.2; } #panel .nums dd { font-size: calc(18 * var(--u)); line-height: 1.15; }
+    #panel .bb { position: absolute; right: calc(5 * var(--u)); top: calc(2 * var(--u)); display: inline; line-height: 1.2; font-size: calc(9.8 * var(--u)); }
+    #panel .bb::after, #panel .bb::before { content: none !important; }
+    #panel .mano { font-size: calc(11.5 * var(--u)); line-height: 1.25; gap: calc(6 * var(--u)); flex-wrap: nowrap; white-space: nowrap; }
+    #panel .acciones { display: flex; align-items: center; gap: calc(8 * var(--u)); }
+    #panel .acciones .fila { flex: 1.5; flex-wrap: nowrap; gap: calc(5 * var(--u)); margin: 0; }
+    #panel .acciones .acc { min-width: 0; padding: calc(2 * var(--u)); border-radius: calc(6 * var(--u)); display: flex; flex-direction: column; justify-content: center; }
+    #panel .acciones .acc small { font-size: calc(9 * var(--u)); letter-spacing: .03em; line-height: 1.2; white-space: nowrap; }
+    #panel .acciones .acc b { font-size: calc(20 * var(--u)); padding: 0; } #panel .acciones .acc.check b { font-size: calc(17 * var(--u)); }
+    #panel .acciones .nota { flex: 1; margin: 0; font-size: calc(10.5 * var(--u)); line-height: 1.25; }
+    #panel .jugadas { min-height: 0; } #panel .jugadas ol { min-height: 0; margin-top: calc(3 * var(--u)); gap: 0; scrollbar-width: none; }
+    #panel .jugadas li { font-size: calc(11 * var(--u)); line-height: 1.3; padding: calc(1.5 * var(--u)) calc(4 * var(--u)); gap: calc(4 * var(--u)); border-radius: calc(4 * var(--u)); }
+    #panel .jugadas li b { font-size: calc(10 * var(--u)); } #panel .jugadas li.mano { font-size: calc(10.5 * var(--u)); }
+  }
+  @media (max-width: 540px) and (max-aspect-ratio: 5/4) {
+    #panel { --u: min(100vw / 372, 100vh / 560); }
+    #panel .tablero { grid-template: "av av" auto "cab cab" auto "r1 r2" auto "me me" auto "ac ac" auto "yo yo" auto "ju ju" minmax(0, 1fr) "bu bu" auto / minmax(0, 1fr) minmax(0, 1fr); }
+    #panel .rivales .cartas { gap: calc(2 * var(--u)); } #panel .rivales .carta { width: calc(23 * var(--u)); } #panel .rivales .cuerpo { gap: calc(5 * var(--u)); }
+    #panel .rivales .sinCartas { width: calc(40 * var(--u)); }
+    #panel .rivales .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(3 * var(--u)); } #panel .rivales .nums div { padding-inline: calc(3 * var(--u)); }
+    #panel .rivales .nums dt { font-size: calc(9 * var(--u)); } #panel .rivales .nums dd { font-size: calc(15 * var(--u)); }
+    #panel .rivales .bb { position: static; display: block; min-height: 1.2em; }
+    #panel .rivales .fila2 { flex-wrap: wrap; } #panel .rivales .hud { margin-left: 0; }
+    #panel .mesa .carta, #panel .yo .carta { width: calc(40 * var(--u)); }
+  }
 </style>
 </head>
 <body>
@@ -1204,7 +1262,8 @@
   }
   let clavePanel = '';
   function pintarPanel() {
-    const hay = hayImagen() && (zonas.mesa || zonas.yo);
+    // Sin mesa abierta (vestíbulo) no se enseña nada: sus dibujos podrían tomarse por cartas.
+    const hay = hayImagen() && !!(zonas.mesa || zonas.yo) && (!auto || estadoAuto === 'mesa');
     const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
     const datos = { hay, pos, cifras, estado, colores: opciones.cuatroColores, c: ciegasActuales(), jugadas,
       r1: estadoRival('r1c'), r2: estadoRival('r2c'), mesa: lecturas.mesa?.cartas || [], yo: lecturas.yo?.cartas || [] };
@@ -1239,7 +1298,7 @@
       mToca.textContent = toca ? (id === 'yo' ? 'Te toca' : 'Le toca') + (seg != null ? ` · ${seg} s` : '') : '';
       mToca.classList.toggle('prisa', seg != null && seg <= 5);
       const bb = datos.c && typeof cifras[f] === 'number' ? cifras[f] / datos.c.cg : null;
-      caja.querySelector('.bb').textContent = bb == null ? '' : `${id === 'yo' ? '· ' : ''}${(bb < 20 ? Math.round(bb * 10) / 10 : Math.round(bb)).toLocaleString('es-ES')} ciegas`;
+      caja.querySelector('.bb').textContent = bb == null ? '' : `${(bb < 20 ? Math.round(bb * 10) / 10 : Math.round(bb)).toLocaleString('es-ES')} ciegas`;
       const h = estado.hud[id] || {};
       caja.querySelector('.hud').innerHTML = cifras[f] == null || (h.vpip == null && h.af == null) ? ''
         : `VPIP <b>${h.vpip == null ? '—' : h.vpip + ' %'}</b> · AF <b>${h.af == null ? '—' : h.af + ' %'}</b>`;
