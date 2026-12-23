@@ -50,6 +50,14 @@
     turno: { r1: [-0.1002, 0.2426, 0.0684, 0.2663], r2: [0.9438, 0.2426, 1.1124, 0.2663], yo: [0.4148, 1.2623, 0.5927, 1.2860] },
   };
 
+  // Placa de cada jugador: nombre (o «Time: 13» mientras le toca), VPIP (izquierda) y AF (derecha). Y el premio, sobre la mesa.
+  const PLACAS = {
+    nombre: { r1: [-0.092, 0.134, 0.060, 0.190], r2: [0.951, 0.134, 1.103, 0.190], yo: [0.428, 1.150, 0.580, 1.206] },
+    vpip: { r1: [-0.106, 0.074, -0.052, 0.127], r2: [0.936, 0.074, 0.990, 0.127], yo: [0.414, 1.091, 0.468, 1.144] },
+    af: { r1: [0.022, 0.074, 0.076, 0.127], r2: [1.062, 0.074, 1.116, 0.127], yo: [0.540, 1.091, 0.594, 1.144] },
+  };
+  const PREMIO = [0.40, -0.16, 0.61, -0.035];
+
   // Busca el aro de la mesa por su FORMA, no por su color: una banda fina y lisa, de un solo color (el que sea), que dibuja
   // un óvalo apaisado de proporciones fijas y que se distingue de lo que tiene justo por fuera y justo por dentro.
   // Devuelve la caja de referencia en píxeles de la imagen reducida, o null.
@@ -273,7 +281,9 @@
       for (const t of ['boton', 'turno']) for (const [id, f] of Object.entries(MARCAS[t])) marcas[t][id] = caja(f);
       const botones = {};
       for (const [id, f] of Object.entries(BOTONES)) botones[id] = caja(f);
-      return { perfil: 'mesa', zonas, cifras, info, marcas, botones, aro: { x0: ax, y0: ay, x1: ax + aw, y1: ay + ah }, cartas: [], grupos: [], asientos: [] };
+      const placas = {};
+      for (const [t, l] of Object.entries(PLACAS)) { placas[t] = {}; for (const [id, f] of Object.entries(l)) placas[t][id] = caja(f); }
+      return { perfil: 'mesa', zonas, cifras, info, marcas, botones, placas, premio: caja(PREMIO), aro: { x0: ax, y0: ay, x1: ax + aw, y1: ay + ah }, cartas: [], grupos: [], asientos: [] };
     }
 
     // 1. Caras de carta y su lectura a tamaño real.

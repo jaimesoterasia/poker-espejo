@@ -114,7 +114,7 @@
     // Cifras pegadas (texto gris y borroso): un bloque más ancho que alto se corta por sus columnas más vacías.
     for (let i = comps.length - 1; i >= 0; i--) {
       const c = comps[i];
-      if (c.h < 0.4 * H || c.w <= 0.95 * c.h) continue;
+      if (c.h < 0.25 * H || c.w <= 0.95 * c.h) continue;
       const k = Math.round(c.w / (0.62 * c.h));
       if (k < 2 || k > 6) continue;
       const col = new Array(c.w).fill(0);

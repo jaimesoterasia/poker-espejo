@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Póker espejo</title>
 <style>
-  :root {
+  :root { color-scheme: dark;
     --fondo: #0a1511;
     --panel: #12211b;
     --borde: #24392f;
@@ -96,10 +96,10 @@
   #panel { background: radial-gradient(ellipse at 50% 45%, #14402c, #061a11 75%); overflow: auto;
     justify-content: center; align-items: flex-start; padding: clamp(8px, 2.5vw, 20px); }
   #panel.sinCursor, #panel.sinCursor * { cursor: none; }
-  .tablero { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: clamp(8px, 1.6vw, 12px); margin: auto 0; }
+  .tablero { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: clamp(6px, 1.3vw, 10px); min-height: 100%; }
   .tablero h3 { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--suave); }
-  .caja { background: rgba(3,14,9,.55); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; padding: clamp(10px, 2vw, 14px); }
-  .cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .caja { background: rgba(3,14,9,.55); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; padding: clamp(7px, 1.6vw, 12px) clamp(10px, 2vw, 14px); }
+  .cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .nivel { color: #f3d98b; font-weight: 650; font-size: 14px; line-height: 1.35; }
   .nivel small { display: block; color: var(--suave); font-weight: 500; font-size: 13px; }
   .bote { display: flex; align-items: baseline; gap: 10px; padding: 6px 16px; border-radius: 999px;
@@ -107,7 +107,7 @@
   .bote span { font-size: 13px; font-weight: 700; color: #e6c36a; }
   .bote strong { font-size: clamp(24px, 5vw, 32px); color: #f8e3a3; font-variant-numeric: tabular-nums; }
   .rivales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 12px); }
-  .jug { display: flex; flex-direction: column; gap: 10px; transition: border-color .2s, box-shadow .2s; }
+  .jug { display: flex; flex-direction: column; gap: 7px; transition: border-color .2s, box-shadow .2s; }
   .jug.toca { border-color: #5fd38a; box-shadow: 0 0 0 2px rgba(95,211,138,.35) inset; }
   .jug.fuera { opacity: .55; }
   .jug .fila1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 24px; }
@@ -123,11 +123,25 @@
   .nums .apuesta { color: #f3d98b; }
   .nums dd.vacio { color: rgba(232,239,233,.3); font-style: normal; font-weight: 600; }
   .cartas { display: flex; gap: clamp(5px, 1.2vw, 8px); align-items: center; min-height: 64px; }
-  .mesa .cartas { justify-content: center; margin-top: 8px; }
+  .mesa { display: flex; align-items: center; gap: 12px; } .mesa .cartas { justify-content: center; flex: 1; }
   .carta { width: clamp(44px, 10vw, 62px); aspect-ratio: 5 / 7; border-radius: 8px; background: #fdfcf8; color: #151515;
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
     box-shadow: 0 3px 8px rgba(0,0,0,.4); font-family: "Segoe UI", system-ui, sans-serif; position: relative; }
-  .rivales .carta { width: clamp(36px, 8vw, 50px); }
+  .rivales .carta { width: clamp(30px, 6.6vw, 42px); }
+  .rivales .carta b { font-size: clamp(16px, 3.8vw, 22px); } .rivales .carta i { font-size: clamp(15px, 3.4vw, 20px); }
+  .rivales .cuerpo { display: flex; gap: 8px; align-items: center; }
+  .rivales .cartas { min-height: 46px; gap: 4px; } .rivales .sinCartas { width: 50px; font-size: 12.5px; line-height: 1.2; }
+  .rivales .nums { flex: 1; min-width: 0; gap: 5px; } .rivales .nums div { padding: 5px 7px; } .rivales .nums dd { font-size: clamp(18px, 4vw, 24px); }
+  .jug .fila2 { display: flex; align-items: center; gap: 5px 6px; flex-wrap: wrap; min-height: 22px; }
+  .nombre { height: 20px; max-width: 70%; mix-blend-mode: screen; margin-left: auto; }
+  .premio { height: 20px; max-width: 24%; mix-blend-mode: screen; margin-left: auto; }
+  @media (max-height: 860px) { .tablero .pie { display: none; } .yo .cartas { min-height: 0; } #panel .yo .carta { width: 52px; } #panel .mesa .carta { width: 48px; } }
+  .hud { font-size: 12.5px; color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
+  .hud b { color: var(--texto); }
+  .bb { font-weight: 500; white-space: nowrap; } .rivales .bb { display: block; font-size: 11px; } .rivales .bb:empty::after { content: '\00a0'; }
+  .marca.toca.prisa { background: #b3261e; border-color: #ff8a80; color: #fff; }
+  .mano { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 15px; color: var(--suave); }
+  .mano b { color: #f3d98b; } .mano:empty { display: none; }
   .carta b { font-size: clamp(20px, 4.6vw, 28px); font-weight: 750; letter-spacing: -.04em; }
   .carta i { font-style: normal; font-size: clamp(18px, 4.2vw, 26px); margin-top: 2px; }
   .carta.dudosa::after { content: '?'; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%;
@@ -139,18 +153,19 @@
   .yo .cuerpo .nums { flex: 1; min-width: 220px; }
   .yo .carta { width: clamp(52px, 12vw, 70px); }
   .acciones { border: 1px solid rgba(110,220,150,.55); background: rgba(40,120,70,.22); }
-  .acciones .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-  .acciones .acc { flex: 1; min-width: 110px; text-align: center; padding: 8px 6px; border-radius: 10px;
+  .acciones .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .acciones .acc { flex: 1; min-width: 110px; text-align: center; padding: 5px 6px; border-radius: 10px;
     background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); }
   .acciones .acc small { display: block; font-size: 12px; letter-spacing: .08em; color: var(--suave); }
   .acciones .acc b { display: block; font-size: 28px; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .acciones .acc.call b { color: #f3d98b; } .acciones .acc.raise b { color: #8fe3a8; } .acciones .acc.bet b { color: #8fe3a8; }
   .acciones .acc.check b { font-size: 22px; padding: 3px 0; }
-  .acciones .nota { margin-top: 8px; font-size: 14px; color: var(--suave); }
+  .acciones .nota { margin-top: 5px; font-size: 14px; color: var(--suave); }
   .acciones .nota b { color: #f3d98b; }
   .jugadas ol { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-top: 8px;
-    max-height: 30vh; overflow: auto; }
-  .jugadas li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px; border-radius: 8px; font-size: 15px; }
+    flex: 1 1 0; min-height: 84px; overflow: auto; }
+  .jugadas { display: flex; flex-direction: column; flex: 1; min-height: 130px; }
+  .jugadas li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 8px; border-radius: 8px; font-size: 15px; }
   .jugadas li:last-child { background: rgba(255,255,255,.07); }
   .jugadas li b { color: #e6c36a; font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .jugadas li.mano { color: var(--suave); font-size: 13px; }
@@ -239,6 +254,7 @@
   <div class="tablero">
     <header class="caja cab">
       <div class="nivel" id="pNivel">Nivel —</div>
+      <canvas class="premio" id="pPremio" hidden title="Premio"></canvas>
       <div class="bote"><span>Bote</span><strong id="pBote">—</strong></div>
     </header>
     <div class="rivales">
@@ -265,6 +281,8 @@
 <script src="localizar.js"></script>
 <script src="numeros-mesa.js"></script>
 <script src="numeros.js"></script>
+<script src="numeros-hud.js"></script>
+<script src="hud.js"></script>
 <script src="estado.js"></script>
 <script src="prueba.js"></script>
 <script>
@@ -385,7 +403,7 @@
   // Automático (solo con el servidor de este ordenador): el servidor captura la ventana de la mesa y el panel la pide,
   // así no hay que elegir pantalla ni dar permisos. Elegir una pantalla a mano lo apaga.
   const puedeAuto = ['127.0.0.1', 'localhost'].includes(location.hostname) && !prueba && !archivoVideo && !parametros.has('manual');
-  let auto = false, estadoAuto = '';
+  let auto = false, estadoAuto = '', nivelTitulo = null;   // nivelTitulo: nivel y ciegas que pone el título de la ventana
   async function arrancarAuto() {
     if (!puedeAuto || auto) return;
     auto = true;
@@ -397,6 +415,8 @@
         const r = await fetch('mesa.jpg', { headers: { 'X-Tengo': tengo }, cache: 'no-store' });
         if (r.status !== 200 && r.status !== 204) throw new Error('sin captura');
         estadoAuto = r.headers.get('X-Mesa') || 'nada';
+        const nt = (r.headers.get('X-Nivel') || '').split(';').map(Number);
+        nivelTitulo = nt.length === 4 && nt[0] > 0 && nt[2] > 0 ? { nivel: nt[0], cp: nt[1], cg: nt[2], ante: nt[3] || null } : null;
         if (r.status === 200) {
           const foto = await createImageBitmap(await r.blob());
           if (!auto) break;
@@ -700,10 +720,10 @@
     }
   }
   // ---------- Botón, turno y nivel de ciegas ----------
-  const estado = { boton: null, turno: null, nivel: null, tiempo: null, siguiente: null, acciones: null };
+  const estado = { boton: null, turno: null, nivel: null, tiempo: null, siguiente: null, acciones: null, segundos: null, hud: {} };
   const estadoPend = {};
   const ciegasNivel = {};     // nivel → { cp, cg, ante }: lo que se ha visto de cada nivel
-  let ultimaInfo = 0;
+  let ultimaInfo = 0, ultimasPlacas = 0;
   function confirmar(id, v, hacen = 2) {
     const k = JSON.stringify(v), p = estadoPend[id];
     if (p && p.k === k) p.n++; else estadoPend[id] = { k, n: 1 };
@@ -718,9 +738,11 @@
     // El botón solo cambia entre manos: si no se ve (lo tapa algo), se queda el último.
     const b = E.boton(video, a);
     if (b) confirmar('boton', b);
-    let turnoAhora = E.turno(video, a);
+    let turnoAhora = E.turno(video, a, estado.turno);
     if ((turnoAhora === 'r1' && cifras.f1 == null) || (turnoAhora === 'r2' && cifras.f2 == null)) turnoAhora = null;   // asiento vacío: es el brillo del premio
     confirmar('turno', turnoAhora);
+    const quedan = turnoAhora ? E.segundos(video, a, turnoAhora) : null;
+    if (quedan != null || !estado.turno || turnoAhora !== estado.turno) estado.segundos = quedan;
     // Botones de acción: solo cuentan cuando me toca (si no, lo de abajo son las casillas de preacción).
     const bt = estado.turno === 'yo' || turnoAhora === 'yo' ? E.botones(video, a) : null;
     let acc = null;
@@ -746,6 +768,17 @@
     }
     confirmar('acciones', acc, acc ? 2 : 3);
     const ahora = performance.now();
+    if (ahora - ultimasPlacas > 900) {
+      ultimasPlacas = ahora;
+      const h = E.porcentajes(video, a) || {};
+      // Un porcentaje nuevo vale cuando sale igual tres veces: las placas aparecen y se apagan poco a poco.
+      for (const id of ['r1', 'r2', 'yo']) for (const k of ['vpip', 'af']) {
+        const v = h[id]?.[k] ?? null, c = 'hud.' + id + '.' + k, p = estadoPend[c];
+        if (p && p.k === v) p.n++; else estadoPend[c] = { k: v, n: 1 };
+        if (estadoPend[c].n >= (v === null ? 6 : 3)) (estado.hud[id] = estado.hud[id] || {})[k] = v;
+      }
+      copiarNombres(a, turnoAhora);
+    }
     if (ahora - ultimaInfo > 1000) {
       ultimaInfo = ahora;
       const i = E.info(video, a);
@@ -754,11 +787,12 @@
         if (i.tiempo != null) estado.tiempo = i.tiempo;
         if (i.siguiente) confirmar('siguiente', i.siguiente);
       }
+      if (nivelTitulo) { estado.nivel = nivelTitulo.nivel; ciegasNivel[estado.nivel] = { cp: nivelTitulo.cp, cg: nivelTitulo.cg, ante: nivelTitulo.ante }; }
       if (estado.nivel != null && estado.siguiente) ciegasNivel[estado.nivel + 1] = { ...estado.siguiente };
     }
     // Ciegas del nivel actual: antes de ver el flop, lo que han puesto la ciega pequeña y la grande (la grande, el doble).
     const pos = E.posiciones(estado.boton, sentados());
-    if (estado.nivel != null && !(lecturas.mesa?.cartas || []).length) {
+    if (!nivelTitulo && estado.nivel != null && !(lecturas.mesa?.cartas || []).length) {
       const quien = (rol) => Object.keys(pos).find((id) => pos[id].endsWith(rol));
       const iCP = quien('CP'), iCG = quien('CG');
       const cp = cifras[iCP], cg = cifras[iCG];
@@ -776,6 +810,25 @@
     }
   }
   setInterval(leerEstado, 400);
+  // Nombre de cada rival y premio: se copian tal cual de la mesa (son letras, no cifras). El nombre solo se ve cuando no le
+  // toca a ese jugador (si le toca, ahí pone el tiempo que le queda).
+  function copiar(z, lienzo, alto) {
+    const w = z.x1 - z.x0, h = z.y1 - z.y0;
+    if (w < 4 || h < 4) return;
+    lienzo.height = alto; lienzo.width = Math.round((w * alto) / h);
+    const x = lienzo.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(video, z.x0, z.y0, w, h, 0, 0, lienzo.width, alto);
+    lienzo.hidden = false;
+  }
+  function copiarNombres(a, turnoAhora) {
+    for (const [id, f, c] of [['r1', 'f1', 'r1c'], ['r2', 'f2', 'r2c']]) {
+      const l = $('#p-' + id + ' .nombre');
+      if (cifras[f] == null) { l.hidden = true; continue; }
+      if (turnoAhora === id || estado.turno === id || window.EstadoMesa.esTiempo(video, a, id)) continue;
+      if (l.hidden || estadoRival(c).tipo !== 'nada') copiar(a.placas.nombre[id], l, 40);
+    }
+    const p = window.EstadoMesa.premio(video, a);
+    if (p) copiar(p, $('#pPremio'), 36);
+  }
   const ciegasActuales = () => (estado.nivel != null ? ciegasNivel[estado.nivel] : null) || null;
   const NOMBRE_POS = { BT: 'Botón', 'BT/CP': 'Botón · Ciega peq.', CP: 'Ciega peq.', CG: 'Ciega grande' };
 
@@ -1129,9 +1182,11 @@
   // ---------- Panel ----------
   const escapar = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   for (const [id, nombre] of [['r1', 'Rival 1'], ['r2', 'Rival 2'], ['yo', 'Yo']]) {
-    const nums = `<dl class="nums"><div><dt>Fichas</dt><dd class="fichas">—</dd></div><div><dt>Apuesta</dt><dd class="apuesta">—</dd></div></dl>`;
-    $('#p-' + id).innerHTML = `<div class="fila1"><h3>${nombre}</h3><span class="marca pos"></span><span class="marca toca"></span></div>` +
-      (id === 'yo' ? `<div class="cuerpo"><div class="cartas"></div>${nums}</div>` : `<div class="cartas"></div>${nums}`);
+    const nums = `<dl class="nums"><div><dt>Fichas <span class="bb"></span></dt><dd class="fichas">—</dd></div><div><dt>Apuesta</dt><dd class="apuesta">—</dd></div></dl>`;
+    const hud = '<span class="hud"></span>', marcas = '<span class="marca pos"></span><span class="marca toca"></span>';
+    $('#p-' + id).innerHTML = id === 'yo'
+      ? `<div class="fila1"><h3>${nombre}</h3>${marcas}${hud}</div><div class="cuerpo"><div class="cartas"></div>${nums}</div><p class="mano" id="pMano"></p>`
+      : `<div class="fila1"><h3>${nombre}</h3><canvas class="nombre" hidden></canvas></div><div class="cuerpo"><div class="cartas"></div>${nums}</div><div class="fila2">${marcas}${hud}</div>`;
   }
   function htmlCartas(cartas, huecos) {
     const n = Math.max(huecos, cartas.length);
@@ -1153,6 +1208,8 @@
     const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
     const datos = { hay, pos, cifras, estado, colores: opciones.cuatroColores, c: ciegasActuales(), jugadas,
       r1: estadoRival('r1c'), r2: estadoRival('r2c'), mesa: lecturas.mesa?.cartas || [], yo: lecturas.yo?.cartas || [] };
+    // La mesa tiñe de dorado la jugada ganadora y el palo se lee mal: durante la mano mis cartas no cambian.
+    if (mano.mias && mano.calle > 0 && datos.mesa.length && datos.yo.length === mano.mias.length) datos.yo = mano.mias;
     const clave = JSON.stringify(datos, (k, v) => (k === 'L' ? (v ? claveDe(v) : null) : v));
     if (clave === clavePanel) return;
     clavePanel = clave;
@@ -1178,7 +1235,14 @@
       const mPos = caja.querySelector('.pos');
       mPos.textContent = p ? NOMBRE_POS[p] : ''; mPos.classList.toggle('bt', !!p && p.startsWith('BT'));
       const toca = estado.turno === id;
-      caja.querySelector('.toca').textContent = toca ? (id === 'yo' ? 'Te toca' : 'Le toca') : '';
+      const mToca = caja.querySelector('.toca'), seg = toca ? estado.segundos : null;
+      mToca.textContent = toca ? (id === 'yo' ? 'Te toca' : 'Le toca') + (seg != null ? ` · ${seg} s` : '') : '';
+      mToca.classList.toggle('prisa', seg != null && seg <= 5);
+      const bb = datos.c && typeof cifras[f] === 'number' ? cifras[f] / datos.c.cg : null;
+      caja.querySelector('.bb').textContent = bb == null ? '' : `${id === 'yo' ? '· ' : ''}${(bb < 20 ? Math.round(bb * 10) / 10 : Math.round(bb)).toLocaleString('es-ES')} ciegas`;
+      const h = estado.hud[id] || {};
+      caja.querySelector('.hud').innerHTML = cifras[f] == null || (h.vpip == null && h.af == null) ? ''
+        : `VPIP <b>${h.vpip == null ? '—' : h.vpip + ' %'}</b> · AF <b>${h.af == null ? '—' : h.af + ' %'}</b>`;
       caja.classList.toggle('toca', toca);
       const zc = caja.querySelector('.cartas');
       if (rival) {
@@ -1189,6 +1253,13 @@
       } else zc.innerHTML = htmlCartas(datos.yo, 2);
     }
     $('#pMesa').innerHTML = htmlCartas(datos.mesa, 5);
+    // Mi jugada y, cuando aún no me toca, lo que me falta para seguir en la mano.
+    const jug = window.EstadoMesa.jugada([...datos.yo, ...datos.mesa]);
+    const ap = (id) => (typeof cifras[id] === 'number' ? cifras[id] : 0);
+    let falta = Math.max(ap('r1'), ap('r2')) - ap('yo');
+    if (typeof cifras.fyo === 'number') falta = Math.min(falta, cifras.fyo);
+    $('#pMano').innerHTML = (jug ? `<span>Tienes: <b>${escapar(jug)}</b></span>` : '') +
+      (datos.yo.length && falta > 0 && !estado.acciones ? `<span>Para igualar: <b>${formatoCifra(falta)}</b></span>` : '');
     // Lo que ofrecen mis botones cuando me toca: CHECK o CALL y cuánto; BET o RAISE A y cuánto; y el bote.
     const ac = estado.acciones;
     if (ac) {
@@ -1299,8 +1370,15 @@
     if (!hayImagen() || vista === 'inicio' || !zonasCifras) return;
     const mias = (lecturas.yo?.cartas || []).filter((c) => c.ok);
     const clave = mias.length >= 2 ? mias.map((c) => c.r + c.s).sort().join(' ') : '';
-    if (clave && clave !== mano.clave) {
-      mano = { clave, calle: 0, apuestas: {}, rivales: {}, fuera: {}, conCartas: {}, sinCartas: {}, fin: false, sinMias: 0, turno: undefined, pendCheck: null,
+    // Con cartas en el centro nunca empieza otra mano: si las mías cambian ahí, es que la mesa las ha teñido (jugada ganadora).
+    const enCurso = mano.clave && mano.calle > 0 && (lecturas.mesa?.cartas || []).length > 0;
+    // Y al recogerlas pueden seguir teñidas un momento: los mismos números con un solo palo distinto han de durar para ser otra mano.
+    const numeros = (l) => l.map((c) => c.r).sort().join(' ');
+    const tenidas = clave && mano.mias && clave !== mano.clave && numeros(mias) === numeros(mano.mias) && mias.some((c) => mano.clave.split(' ').includes(c.r + c.s));
+    if (!tenidas) mano.tenidasDesde = null; else mano.tenidasDesde ??= performance.now();
+    const aEsperar = tenidas && performance.now() - mano.tenidasDesde < 4000;
+    if (clave && clave !== mano.clave && !enCurso && !aEsperar) {
+      mano = { clave, mias: mias.map((c) => ({ ...c })), calle: 0, apuestas: {}, rivales: {}, fuera: {}, conCartas: {}, sinCartas: {}, fin: false, sinMias: 0, turno: undefined, pendCheck: null,
         pila: pilas(), base: { r1: cifras.r1 || 0, r2: cifras.r2 || 0, yo: cifras.yo || 0 }, cierre: null };
       jugadas.length = 0;
       anotar(`Mano nueva · tus cartas ${mias.map(txtCarta).join(' ')}`, 'mano');
