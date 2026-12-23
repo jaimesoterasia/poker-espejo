@@ -357,11 +357,12 @@
         return;
       }
       const nuevo = prueba ? window.crearPrueba() : await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 30 }, cursor: 'never', displaySurface: 'monitor' },
+        video: { frameRate: { ideal: 30 }, cursor: 'never', displaySurface: 'window' },
         audio: false,
         selfBrowserSurface: 'exclude',
         surfaceSwitching: 'include',
       });
+      auto = false;
       if (flujo) flujo.getTracks().forEach((t) => t.stop());
       flujo = nuevo;
       capturaVideo.srcObject = flujo;
@@ -371,14 +372,51 @@
         else mostrar('inicio');
       });
       $('#perdida').classList.remove('visible');
-      // Al elegir pantalla se pasa por la zona (con la de la última vez ya marcada); en la prueba, directo.
-      mostrar(prueba ? 'espejo' : 'recorte');
+      // Directo a la mesa: la zona de la pantalla se cambia con la tecla R. Si con la zona guardada no se ve
+      // la mesa, se vuelve a mirar la pantalla entera (ver buscarMesa).
+      sinMesa = 0;
+      mostrar('espejo');
     } catch (e) {
       $('#aviso').textContent = e && e.name === 'NotAllowedError'
         ? 'No se ha elegido ninguna ventana. Vuelve a probar.'
         : 'No se ha podido capturar la pantalla: ' + (e && e.message ? e.message : e);
     }
   }
+  // Automático (solo con el servidor de este ordenador): el servidor captura la ventana de la mesa y el panel la pide,
+  // así no hay que elegir pantalla ni dar permisos. Elegir una pantalla a mano lo apaga.
+  const puedeAuto = ['127.0.0.1', 'localhost'].includes(location.hostname) && !prueba && !archivoVideo && !parametros.has('manual');
+  let auto = false, estadoAuto = '';
+  async function arrancarAuto() {
+    if (!puedeAuto || auto) return;
+    auto = true;
+    if (recorte) { recorte = null; localStorage.removeItem(CLAVE_RECORTE); }
+    const lienzo = document.createElement('canvas'), ctx = lienzo.getContext('2d');
+    let tengo = '', puesto = false;
+    while (auto) {
+      try {
+        const r = await fetch('mesa.jpg', { headers: { 'X-Tengo': tengo }, cache: 'no-store' });
+        if (r.status !== 200 && r.status !== 204) throw new Error('sin captura');
+        estadoAuto = r.headers.get('X-Mesa') || 'nada';
+        if (r.status === 200) {
+          const foto = await createImageBitmap(await r.blob());
+          if (!auto) break;
+          tengo = r.headers.get('X-Numero') || '';
+          if (lienzo.width !== foto.width || lienzo.height !== foto.height) { lienzo.width = foto.width; lienzo.height = foto.height; }
+          ctx.drawImage(foto, 0, 0); foto.close();
+          if (!puesto) {
+            puesto = true;
+            capturaVideo.muted = true;
+            capturaVideo.srcObject = lienzo.captureStream();
+            capturaVideo.play().catch(() => {});
+          }
+        }
+      } catch { estadoAuto = 'servidor'; }
+      if (vista === 'inicio') mostrar('espejo');
+      pintarEstadoCaptura();
+      await new Promise((f) => setTimeout(f, estadoAuto === 'mesa' || estadoAuto === 'vestibulo' ? 90 : 800));
+    }
+  }
+
   $('#btnElegir').addEventListener('click', elegirFuente);
   $('#btnOtra').addEventListener('click', elegirFuente);
   $('#btnReanudar').addEventListener('click', elegirFuente);
@@ -460,13 +498,40 @@
   // ---------- Búsqueda automática de zonas (una vez por segundo) ----------
   // Las zonas marcadas a mano (auto: false) no se tocan.
   let ultimaBusqueda = null;
-  let zonasCifras = null;   // apuestas y bote (solo en mesas con perfil, como la mesa)
+  let zonasCifras = null;   // apuestas y bote (solo con la mesa reconocida)
+  let sinMesa = 0, proximaBusqueda = 0;
+  const estadoCaptura = document.createElement('p');
+  estadoCaptura.style.cssText = 'text-align:center;font-size:15px;margin:4px 0 0;font-weight:600';
+  $('#panel .tablero').prepend(estadoCaptura);
+  function pintarEstadoCaptura() {
+    const bien = !!ultimaBusqueda?.perfil && (!auto || estadoAuto === 'mesa' || estadoAuto === 'vestibulo');
+    const texto = bien ? ''   // si todo va bien no se dice nada
+      : auto ? {
+        nada: 'No hay ninguna mesa abierta en este ordenador.',
+        vestibulo: 'En cuanto entres en una mesa, empiezo a leerla solo.',
+        minimizada: 'La mesa está minimizada: ábrela para que pueda leerla.',
+        mesa: 'Veo la ventana de la mesa, pero aún no reconozco la partida…',
+        servidor: 'El programa del espejo está cerrado: ábrelo con abrir.cmd.',
+      }[estadoAuto] || 'Buscando la mesa…'
+      : '✗ No veo la mesa. Pulsa F5, «Elegir la pantalla», pestaña «Ventana» y elige la ventana de la mesa.';
+    if (estadoCaptura.textContent !== texto) estadoCaptura.textContent = texto;
+    estadoCaptura.hidden = bien;
+    estadoCaptura.style.color = auto ? '#e6c36a' : '#ff9a8a';
+  }
   function buscarMesa() {
     if (!hayImagen() || vista === 'inicio') return;
     const vw = video.videoWidth, vh = video.videoHeight;
+    // Sin mesa a la vista cada búsqueda cuesta más: se descansa el triple de lo que ha tardado la última.
+    const t0 = performance.now();
+    if (t0 < proximaBusqueda) return;
     let a;
     try { a = window.Localizar.analizar(video); } catch (e) { console.error(e); return; }
+    proximaBusqueda = a.perfil ? 0 : performance.now() + 3 * (performance.now() - t0);
     ultimaBusqueda = a;
+    // Una zona guardada que deja fuera la mesa se quita sola.
+    if (a.perfil) sinMesa = 0;
+    else if (++sinMesa >= 3 && recorte) { sinMesa = 0; cambiarRecorte(null); return; }
+    pintarEstadoCaptura();
     const norm = (z) => ({
       x: Math.max(0, z.x0 / vw), y: Math.max(0, z.y0 / vh),
       w: Math.min(1, z.x1 / vw) - Math.max(0, z.x0 / vw), h: Math.min(1, z.y1 / vh) - Math.max(0, z.y0 / vh), auto: true,
@@ -565,7 +630,7 @@
       }
       if (z.id === 'r1c' || z.id === 'r2c') {
         res.firma = R.firma(img);
-        // Cuánto blanco hay: en la mesa los dorsos tienen marco blanco (≈ 10-15 %) y sin cartas no hay casi nada (≤ 2 %).
+        // Cuánto blanco hay: los dorsos tienen marco blanco (≈ 10-15 %) y sin cartas no hay casi nada (≤ 2 %).
         const dd = img.data; let bl = 0, tot = 0;
         for (let k = 0; k < dd.length; k += 16) {
           const r = dd[k], g = dd[k + 1], b = dd[k + 2];
@@ -615,14 +680,15 @@
     for (const [id, r] of Object.entries(zonasCifras)) {
       const sx = r.x * vw, sy = r.y * vh, sw = r.w * vw, sh = r.h * vh;
       if (sw < 4 || sh < 4) continue;
-      const e = 64 / sh;
-      const w = Math.max(1, Math.round(sw * e)), h = Math.max(1, Math.round(sh * e));
-      lienzoLectura.width = w; lienzoLectura.height = h;
-      ctxLectura.imageSmoothingQuality = 'high';
-      ctxLectura.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
-      if (['r1', 'r2', 'yo'].includes(id) && ultimaBusqueda && window.Localizar.taparBotones) window.Localizar.taparBotones(ctxLectura, ultimaBusqueda, sx, sy, e);
       const esFichas = id[0] === 'f';
-      const n = window.Numeros.leer(ctxLectura.getImageData(0, 0, w, h), id === 'bote', esFichas);
+      const n = window.Numeros.leerSeguro((alto) => {
+        const e = alto / sh, w = Math.max(1, Math.round(sw * e));
+        lienzoLectura.width = w; lienzoLectura.height = alto;
+        ctxLectura.imageSmoothingQuality = 'high';
+        ctxLectura.drawImage(video, sx, sy, sw, sh, 0, 0, w, alto);
+        if (['r1', 'r2', 'yo'].includes(id) && ultimaBusqueda && window.Localizar.taparBotones) window.Localizar.taparBotones(ctxLectura, ultimaBusqueda, sx, sy, e);
+        return ctxLectura.getImageData(0, 0, w, alto);
+      }, id === 'bote', esFichas);
       const v = n && n.ok ? n.valor : null;
       // Igual que las cartas: un valor nuevo cuenta cuando sale dos veces seguidas.
       // Las fichas no se borran por un fallo suelto (animaciones de la placa): hace falta ~2,5 s sin leerlas.
@@ -652,7 +718,8 @@
     // El botón solo cambia entre manos: si no se ve (lo tapa algo), se queda el último.
     const b = E.boton(video, a);
     if (b) confirmar('boton', b);
-    const turnoAhora = E.turno(video, a);
+    let turnoAhora = E.turno(video, a);
+    if ((turnoAhora === 'r1' && cifras.f1 == null) || (turnoAhora === 'r2' && cifras.f2 == null)) turnoAhora = null;   // asiento vacío: es el brillo del premio
     confirmar('turno', turnoAhora);
     // Botones de acción: solo cuentan cuando me toca (si no, lo de abajo son las casillas de preacción).
     const bt = estado.turno === 'yo' || turnoAhora === 'yo' ? E.botones(video, a) : null;
@@ -747,7 +814,7 @@
     const L = lecturas[id];
     if (!L) return { tipo: 'nada' };
     if (L.cartas.length) return { tipo: 'vistas', L };
-    // Mesa conocida: basta con mirar si está el marco blanco de los dorsos.
+    // Mesa reconocida: basta con mirar si está el marco blanco de los dorsos.
     if (ultimaBusqueda && ultimaBusqueda.perfil === 'mesa' && L.blanco != null) return { tipo: L.blanco > 0.06 ? 'tapadas' : 'nada' };
     const firmas = (aprendido.firmas[id] || []).concat(autoFirmas[id] || []);
     if (firmas.length && L.firma) {
@@ -1157,25 +1224,75 @@
     jugadas.splice(donde, 0, { texto, clase, quien, bote: cifras.bote ?? null, t: performance.now() });
     if (jugadas.length > 60) jugadas.shift();
   }
-  const pilas = () => ({ r1: cifras.f1, r2: cifras.f2, yo: cifras.fyo });
+  const pila1 = (v) => (v === 'ALL-IN' ? 0 : v);
+  const pilas = () => ({ r1: pila1(cifras.f1), r2: pila1(cifras.f2), yo: pila1(cifras.fyo) });
   // Al cerrar una ronda de apuestas: lo que ha bajado la pila de cada uno es lo que ha puesto en esa ronda.
   // Sirve para no perder un CALL que cierra la ronda: su ficha se ve una décima de segundo y se va al bote.
+  // Con cartas y aún en la mano.
+  const vivos = () => ['r1', 'r2', 'yo'].filter((id) => !mano.fuera[id] && (id === 'yo' || mano.conCartas[id]));
+  // Después del flop habla primero el siguiente al botón y el último, el botón.
+  function ordenPostflop() {
+    const o = ['r1', 'r2', 'yo'], i = o.indexOf(estado.boton);
+    return i < 0 ? [] : [...o.slice(i + 1), ...o.slice(0, i + 1)];
+  }
+  // CHECK que faltan en una calle (jugadas de la posición «desde» a «hasta»): los que hablaban antes de la primera
+  // apuesta, o todos si nadie apostó. Un CHECK que cierra la ronda dura muy poco y no se llega a ver en el turno.
+  function completarChecks(desde, hasta, bote) {
+    const pueden = vivos().filter((id) => { const f = pilas()[id]; return (typeof f === 'number' && f > 0) || mano.apuestas[id]; });
+    if (pueden.length < 2) return 0;   // con un all-in ya no habla nadie
+    const orden = ordenPostflop(), tramo = jugadas.slice(desde, hasta);
+    const k = tramo.findIndex((j) => j.puesta);
+    const tope = k < 0 ? hasta : desde + k;
+    const antes = k < 0 ? orden : orden.slice(0, orden.indexOf(tramo[k].quien));
+    let donde = tope, puestos = 0;
+    for (const id of antes) {
+      if (!pueden.includes(id) || jugadas.slice(desde, tope + puestos).some((j) => j.quien === id)) continue;
+      anotar(`${QUIEN[id]} · CHECK`, id === 'yo' ? 'yo' : '', id, donde);
+      jugadas[donde].bote = bote; donde++; puestos++;
+    }
+    return puestos;
+  }
+  const inicioCalle = (hasta = jugadas.length) => { for (let i = hasta - 1; i >= 0; i--) if (jugadas[i].clase === 'calle') return i + 1; return -1; };
   function cerrarRonda(c) {
+    // Bote al cerrar la ronda: el de ahora menos lo ya apostado en la calle nueva.
+    if (c.calleNueva && typeof cifras.bote === 'number') {
+      const enMesa = Object.values(mano.apuestas).reduce((a, v) => a + (typeof v === 'number' ? v : 0), 0);
+      c.bote = Math.max(c.bote ?? 0, cifras.bote - enMesa);   // el bote nunca baja de una calle a otra
+      // La línea de la calle y los CHECK que la siguen llevan ese mismo bote.
+      for (let i = c.donde; i < jugadas.length && !jugadas[i].puesta && jugadas[i].clase !== 'fuera'; i++) jugadas[i].bote = c.bote;
+    }
     const apuestas = { ...c.apuestas };
-    const nuevas = [];
+    let nuevas = [];
     for (const id of ['r1', 'r2', 'yo']) {
-      const antes = c.pila[id], ahora = pilas()[id];
+      const antes = c.pila[id];
+      let ahora = pilas()[id];
+      if (c.calleNueva && typeof ahora === 'number') ahora += mano.apuestas[id] || 0;   // lo ya apostado en la calle nueva no es de esta ronda
       if (typeof antes !== 'number' || typeof ahora !== 'number' || mano.fuera[id]) continue;
       const total = (c.base[id] || 0) + antes - ahora, ya = apuestas[id] || 0;
       if (total > ya && total <= antes + (c.base[id] || 0)) nuevas.push([id, total]);
+    }
+    // Una ronda solo se cierra si alguien ha igualado la apuesta más alta: lo que uno haya puesto de más sin que nadie
+    // lo iguale es ya de la calle siguiente (su ficha aún no se ha leído).
+    if (c.calleNueva) {
+      const final = { ...apuestas, ...Object.fromEntries(nuevas) }, [, segunda = 0] = Object.values(final).map((v) => v || 0).sort((p, q) => q - p);
+      nuevas = nuevas.map(([id, total]) => [id, Math.min(total, segunda)]).filter(([id, total]) => total > (apuestas[id] || 0));
     }
     let donde = c.donde;
     for (const [id, total] of nuevas.sort((p, q) => p[1] - q[1])) {
       const otros = Math.max(0, ...Object.entries(apuestas).filter(([o]) => o !== id).map(([, v]) => v || 0));
       const verbo = !otros ? 'apuesta' : total === otros ? 'iguala' : total > otros ? 'sube' : 'pone';
       anotar(`${QUIEN[id]} · ${VERBOS[verbo]} ${formatoCifra(total)}`, id === 'yo' ? 'yo' : '', id, donde);
-      jugadas[donde].bote = c.bote; donde++;
+      jugadas[donde].bote = c.bote; jugadas[donde].puesta = true; donde++;
       apuestas[id] = total;
+    }
+    if (c.calle > 0 && c.calle !== mano.aMedias) { const i = inicioCalle(c.donde); if (i > 0) completarChecks(i, donde, c.bote); }
+    else if (c.calle === 0 && jugadas.length > 1) {
+      // Antes del flop, la ciega grande que no ha tenido que poner más: CHECK.
+      const cg = jugadas.slice(0, donde).find((j) => j.clase === 'mano' && j.texto.includes(VERBOS.cg))?.quien;
+      const suyas = jugadas.slice(0, donde).filter((j) => j.quien === cg);
+      if (cg && suyas.length === 1 && vivos().length >= 2 && vivos().includes(cg)) {
+        anotar(`${QUIEN[cg]} · CHECK`, cg === 'yo' ? 'yo' : '', cg, donde); jugadas[donde].bote = c.bote;
+      }
     }
   }
   function seguirMano() {
@@ -1183,21 +1300,31 @@
     const mias = (lecturas.yo?.cartas || []).filter((c) => c.ok);
     const clave = mias.length >= 2 ? mias.map((c) => c.r + c.s).sort().join(' ') : '';
     if (clave && clave !== mano.clave) {
-      mano = { clave, calle: 0, apuestas: {}, rivales: {}, fuera: {}, fin: false, sinMias: 0, turno: undefined, pendCheck: null,
+      mano = { clave, calle: 0, apuestas: {}, rivales: {}, fuera: {}, conCartas: {}, sinCartas: {}, fin: false, sinMias: 0, turno: undefined, pendCheck: null,
         pila: pilas(), base: { r1: cifras.r1 || 0, r2: cifras.r2 || 0, yo: cifras.yo || 0 }, cierre: null };
       jugadas.length = 0;
       anotar(`Mano nueva · tus cartas ${mias.map(txtCarta).join(' ')}`, 'mano');
     }
     if (!mano.clave || mano.fin) return;
     const ahora = performance.now();
+    // Si al empezar la mano aún no se había leído alguna pila, se toma en cuanto se lee.
+    for (const [id, f] of Object.entries(pilas())) if (typeof mano.pila[id] !== 'number' && typeof f === 'number') { mano.pila[id] = f; mano.base[id] = cifras[id] || 0; }
     const mesaVista = (lecturas.mesa?.cartas || []).length;
     // Se acaba la mano cuando se recogen las cartas del centro: lo que venga después es ya de la siguiente.
-    if (mano.calle > 0 && mesaVista === 0) { mano.fin = true; return; }
+    // (un fallo suelto al leer las cartas no cuenta: tienen que faltar un rato)
+    if (mano.calle > 0 && mesaVista === 0) {
+      if (!mano.sinMesa) mano.sinMesa = ahora;
+      if (ahora - mano.sinMesa > 800) mano.fin = true;
+      return;
+    }
+    mano.sinMesa = 0;
     // Mis cartas desaparecen con la mano en juego y algún rival aún con cartas: me he retirado.
     if (mias.length < 2) {
       if (!mano.sinMias) mano.sinMias = ahora;
       const rivalSigue = ['r1', 'r2'].some((id) => mano.rivales[id] === 'tapadas' || mano.rivales[id] === 'vistas');
-      if (ahora - mano.sinMias > 1200 && !mano.fuera.yo && rivalSigue) { mano.fuera.yo = true; anotar('Yo · FOLD', 'fuera', 'yo'); }
+      // Sin apuesta por igualar, o ya sin fichas, no me he retirado: es el final (las cartas del que pierde se oscurecen).
+      const debo = Math.max(mano.apuestas.r1 || 0, mano.apuestas.r2 || 0) > (mano.apuestas.yo || 0) && pilas().yo !== 0 && !mano.enseñado;
+      if (ahora - mano.sinMias > 1200 && !mano.fuera.yo && rivalSigue && debo) { mano.fuera.yo = true; anotar('Yo · FOLD', 'fuera', 'yo'); }
     } else mano.sinMias = 0;
     // El bote se actualiza un poco después que la apuesta: se corrige en la última jugada.
     const ult = jugadas[jugadas.length - 1];
@@ -1208,18 +1335,33 @@
     if (mano.cierre && ahora - mano.cierre.t > 700) {
       const c = mano.cierre; mano.cierre = null;
       cerrarRonda(c);
-      mano.pila = pilas(); mano.base = {};
+      mano.pila = pilas(); mano.base = { r1: cifras.r1 || 0, r2: cifras.r2 || 0, yo: cifras.yo || 0 };
     }
     if (n > mano.calle) {
       const nuevas = n === 3 || mano.calle === 0 ? mesa.slice(0, n) : mesa.slice(mano.calle, n);
       if (mano.cierre) { cerrarRonda(mano.cierre); mano.cierre = null; }
-      mano.cierre = { t: ahora, donde: jugadas.length, pila: mano.pila, base: mano.base, apuestas: mano.apuestas, bote: cifras.bote ?? null };
-      anotar(`${{ 3: 'Flop', 4: 'Turn', 5: 'River' }[n]} ${nuevas.map(txtCarta).join(' ')}`, 'calle');
-      mano.calle = n; mano.apuestas = {};
+      // Las apuestas se recogen antes de salir la carta: una que sigue en la mesa y se acaba de ver es ya de la calle
+      // nueva (la carta se lee un poco más tarde). La calle se anota delante de ella.
+      if (mano.calle === 0 && jugadas.length === 1) mano.aMedias = n;   // el panel se abrió con la mano empezada: de esta calle no sé quién ha pasado
+      const deAhora = {}; let donde = jugadas.length;
+      for (const id of ['r1', 'r2', 'yo']) {
+        if (typeof cifras[id] !== 'number' || cifras[id] !== mano.apuestas[id]) continue;
+        const k = jugadas.findLastIndex((j) => j.quien === id && j.puesta);
+        if (k >= 0 && ahora - jugadas[k].t < 2500) { deAhora[id] = cifras[id]; donde = Math.min(donde, k); }
+      }
+      const anteriores = Object.fromEntries(Object.entries(mano.apuestas).filter(([id]) => !(id in deAhora)));
+      mano.cierre = { t: ahora, donde, pila: mano.pila, base: mano.base, apuestas: anteriores, bote: jugadas[donde - 1]?.bote ?? null, calle: mano.calle, calleNueva: true };
+      anotar(`${nuevas.length > 3 ? 'Mesa' : { 3: 'Flop', 4: 'Turn', 5: 'River' }[n]} ${nuevas.map(txtCarta).join(' ')}`, 'calle', null, donde);
+      if (donde < jugadas.length - 1) jugadas[donde].bote = jugadas[donde - 1]?.bote ?? null;
+      mano.calle = n; mano.apuestas = deAhora; mano.pendCheck = null; mano.inicioTurno = jugadas.length;
     }
     const pos = window.EstadoMesa ? window.EstadoMesa.posiciones(estado.boton, sentados()) : {};
     const c = ciegasActuales();
-    for (const id of ['r1', 'r2', 'yo']) {
+    // Al empezar la mano, primero las ciegas y luego quien haya jugado ya.
+    const rol = (id) => (pos[id] || '').endsWith('CP') && (!c || cifras[id] === c.cp) ? 0 : (pos[id] || '') === 'CG' ? 1 : 2;
+    const turnos = ['r1', 'r2', 'yo'];
+    if (mano.calle === 0 && !Object.keys(mano.apuestas).length) turnos.sort((x, y) => rol(x) - rol(y));
+    for (const id of turnos) {
       const v = cifras[id], antes = mano.apuestas[id] || 0;
       if (v == null || v <= antes) continue;
       const otros = Math.max(0, ...['r1', 'r2', 'yo'].filter((o) => o !== id).map((o) => mano.apuestas[o] || 0));
@@ -1235,22 +1377,41 @@
       if (verbo) { /* ya está */ }
       else if (enCiegas && !pareja && Object.keys(mano.apuestas).length === 0 && p.includes('CP') && (!c || v === c.cp)) verbo = 'cp';
       else if (enCiegas && !pareja && Object.keys(mano.apuestas).length === 0 && p === 'CG' && (!c || v === c.cg)) verbo = 'cg';
+      // Antes del flop nadie «apuesta»: están las ciegas. Si quien está en la ciega pequeña ya ha jugado, es CALL o RAISE.
+      else if (enCiegas && c && p === 'CG' && v === c.cg) verbo = 'cg';
+      else if (enCiegas && c && v === c.cp && p.includes('CP')) verbo = 'cp';
+      else if (mano.calle === 0 && c && !otros) verbo = v === c.cg ? 'iguala' : v > c.cg ? 'sube' : 'pone';
       else if (!otros) verbo = 'apuesta';
       else if (v === otros) verbo = 'iguala';
       else verbo = v > otros ? 'sube' : 'pone';
       const ciega = verbo === 'cp' || verbo === 'cg';
       anotar(`${QUIEN[id]} · ${VERBOS[verbo]} ${formatoCifra(v)}`, ciega ? 'mano' : id === 'yo' ? 'yo' : '', id);
       mano.apuestas[id] = v;
+      if (!ciega) jugadas[jugadas.length - 1].puesta = true;
+      if (mano.calle > 0 && !mano.cierre && mano.calle !== mano.aMedias) { const i = inicioCalle(); if (i > 0) completarChecks(i, jugadas.length, jugadas[i - 1].bote); }
     }
     for (const id of ['r1', 'r2']) {
       const e = estadoRival(id + 'c'), antes = mano.rivales[id];
-      // Solo cuenta con mis cartas aún en la mesa: al acabar la mano se van las de todos.
-      if (antes === 'tapadas' && e.tipo === 'nada' && mias.length >= 2 && !mano.fuera[id]) { mano.fuera[id] = true; anotar(`${QUIEN[id]} · FOLD`, 'fuera', id); }
+      if (e.tipo !== 'nada') { mano.conCartas[id] = true; mano.sinCartas[id] = 0; }
+      // Sin cartas durante casi un segundo (el reparto y los rótulos las tapan un instante) y con una apuesta por igualar:
+      // se ha retirado. Sin apuesta por igualar es el final: las cartas del que pierde se oscurecen y no se enseñan.
+      else if (mano.conCartas[id] && !mano.fuera[id]) {
+        if (!mano.sinCartas[id]) mano.sinCartas[id] = mias.length >= 2 ? ahora : 0;
+        else if (ahora - mano.sinCartas[id] > 900) {
+          const puso = Math.max(mano.apuestas[id] || 0, (mano.base[id] || 0) + (mano.pila[id] ?? 0) - (pilas()[id] ?? mano.pila[id] ?? 0));
+          const otros = Math.max(0, ...Object.entries(mano.apuestas).filter(([o]) => o !== id).map(([, v]) => v || 0));
+          if (otros > puso) { mano.fuera[id] = true; anotar(`${QUIEN[id]} · FOLD`, 'fuera', id); }
+          else if (mano.calle === 5 && !mano.enseñado && !mano.cierre) {
+            mano.enseñado = true;
+            mano.cierre = { t: ahora, donde: jugadas.length, pila: mano.pila, base: mano.base, apuestas: { ...mano.apuestas }, bote: cifras.bote ?? null, calle: 5 };
+          }
+        }
+      }
       if (e.tipo === 'vistas' && antes !== 'vistas') {
         const vistas = e.L.cartas.filter((cc) => cc.ok);
         if (vistas.length) {
           // Enseñar las cartas cierra la última ronda (el CALL del river se ve muy poco).
-          if (!mano.enseñado && !mano.cierre) mano.cierre = { t: ahora, donde: jugadas.length, pila: mano.pila, base: mano.base, apuestas: { ...mano.apuestas }, bote: cifras.bote ?? null };
+          if (!mano.enseñado && !mano.cierre) mano.cierre = { t: ahora, donde: jugadas.length, pila: mano.pila, base: mano.base, apuestas: { ...mano.apuestas }, bote: cifras.bote ?? null, calle: mano.calle };
           mano.enseñado = true;
           anotar(`${QUIEN[id]} enseña ${vistas.map(txtCarta).join(' ')}`, '', id);
         }
@@ -1265,14 +1426,16 @@
       if (x && t !== x) {
         const suya = mano.apuestas[x] || 0;
         const masAlta = Math.max(0, ...Object.values(mano.apuestas));
-        if (masAlta <= suya) mano.pendCheck = { id: x, t: ahora, desde: mano.inicioTurno ?? jugadas.length, n: jugadas.length, bote: cifras.bote ?? null };
+        // Si el turno venía de la calle anterior, ese CHECK lo pone cerrarRonda.
+        const puede = mano.calle > 0 || pos[x] === 'CG';   // antes del flop solo puede pasar la ciega grande
+        if (masAlta <= suya && puede && mano.turnoCalle === mano.calle) mano.pendCheck = { id: x, t: ahora, desde: mano.inicioTurno ?? jugadas.length, n: jugadas.length, bote: cifras.bote ?? null };
       }
-      mano.turno = t; mano.inicioTurno = jugadas.length;
+      mano.turno = t; mano.turnoCalle = mano.calle; mano.inicioTurno = jugadas.length;
     }
     const pc = mano.pendCheck;
     if (pc && ahora - pc.t > 1500) {
       mano.pendCheck = null;
-      const actuo = jugadas.slice(pc.desde).some((j) => j.quien === pc.id);
+      const actuo = jugadas.slice(Math.max(pc.desde, inicioCalle())).some((j) => j.quien === pc.id) || jugadas.slice(Math.max(0, inicioCalle())).some((j) => j.quien === pc.id && j.texto.endsWith('CHECK'));
       const sigue = pc.id === 'yo' ? mias.length >= 2 : ['tapadas', 'vistas'].includes(mano.rivales[pc.id]);
       if (!actuo && !mano.fuera[pc.id] && sigue && estado.turno !== pc.id) {
         anotar(`${QUIEN[pc.id]} · CHECK`, pc.id === 'yo' ? 'yo' : '', pc.id, pc.n);
@@ -1281,6 +1444,32 @@
     }
   }
   setInterval(seguirMano, 300);
+
+  // ---------- Registro en directo (solo con el servidor de este ordenador) ----------
+  // Cada 1,5 s guarda una foto reducida de la mesa y lo que ha leído el panel, para revisar los fallos.
+  // Apagado salvo con ?registro: ocupa unos 350 MB por hora.
+  const conRegistro = ['127.0.0.1', 'localhost'].includes(location.hostname) && parametros.has('registro');
+  const lienzoReg = document.createElement('canvas');
+  let fotosReg = 0;
+  const avisoReg = document.createElement('p');
+  avisoReg.style.cssText = 'text-align:center;color:#e6c36a;font-size:13px;margin:6px 0 0';
+  if (conRegistro) { avisoReg.textContent = '● Guardaré la partida para revisarla en cuanto la vea'; $('#panel .tablero').appendChild(avisoReg); }
+  function registrar() {
+    try { registrar2(); } catch (e) { avisoReg.textContent = '● Error al guardar: ' + e.message; console.error(e); }
+  }
+  function registrar2() {
+    // Solo con la mesa reconocida: el vestíbulo enseña el saldo y no hace falta guardarlo.
+    if (!conRegistro || !hayImagen() || vista === 'inicio' || !ultimaBusqueda?.perfil || (auto && estadoAuto !== 'mesa' && estadoAuto !== 'vestibulo')) return;
+    const e = Math.min(1, 1100 / video.videoWidth);
+    lienzoReg.width = Math.round(video.videoWidth * e); lienzoReg.height = Math.round(video.videoHeight * e);
+    lienzoReg.getContext('2d').drawImage(video, 0, 0, lienzoReg.width, lienzoReg.height);
+    const datos = { hora: new Date().toISOString(), lectura: window.__lectura(), jugadas: window.__jugadas(),
+      aro: ultimaBusqueda?.aro || null, perfil: ultimaBusqueda?.perfil || null, escala: e };
+    fetch('/registro', { method: 'POST', body: JSON.stringify({ foto: lienzoReg.toDataURL('image/jpeg', 0.8), datos }) })
+      .then((r) => { if (r.ok) { fotosReg++; avisoReg.textContent = `● Guardando la partida para revisarla (${fotosReg} fotos)`; } })
+      .catch(() => { avisoReg.textContent = '● No se puede guardar: ¿está abierto el servidor?'; });
+  }
+  setInterval(registrar, 1500);
   window.__jugadas = () => jugadas.map((j) => j.texto + (j.bote != null ? ' · bote ' + j.bote : ''));
 
   // ---------- Ajuste de zonas ----------
@@ -1549,6 +1738,7 @@
   }
   requestAnimationFrame(bucle);
 
+  arrancarAuto();
   if (prueba) {
     $('#inicio p').textContent = 'Modo prueba: se usa una mesa inventada en lugar de la pantalla.';
     $('#btnElegir').textContent = 'Empezar la prueba';

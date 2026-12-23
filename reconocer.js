@@ -196,7 +196,7 @@
       limpiar(); trazarPalo(ctx, palo, S / 2, S / 2, 90);
       const p = extraer(); if (p) lista.push({ tipo: 'palo', etiqueta: palo, ...p });
     }
-    // Trébol y pica sin rabito: en algunas salas el rabito es tan fino que no se ve.
+    // Trébol y pica sin rabito: en algunas mesas el rabito es tan fino que no se ve.
     for (const palo of ['c', 's']) {
       limpiar(); trazarPalo(ctx, palo, S / 2, S / 2, 90, true);
       const p = extraer(); if (p) lista.push({ tipo: 'palo', etiqueta: palo, ...p });
@@ -215,7 +215,7 @@
   function olvidar() { plantillas = plantillas.filter((p) => !p.aprendida); }
 
   // ---------- Lectura de una zona ----------
-  // Final de mano (algunas mesas): las cartas ganadoras salen con fondo crema y las demás en gris.
+  // Final de mano: las cartas ganadoras salen con fondo crema y las demás en gris.
   // Si casi toda la superficie de carta es así, la paso a blanco para poder leerla como una carta normal.
   function quitarResaltado(img) {
     const s = img.data;
@@ -325,7 +325,7 @@
         u.a = u.w / u.h;
         u.tipo = 'rango'; u.etiqueta = '10'; u.d = Math.max(u.d, cero.d);
       }
-      // Un «0» suelto arriba en la esquina es una Q de cola corta (algunas mesas).
+      // Un «0» suelto arriba en la esquina es una Q de cola corta .
       for (const z of trazos) {
         if (z.etiqueta === '0' && !z.usado && z.y0 - b.y0 < 0.3 * bh) { z.tipo = 'rango'; z.etiqueta = 'Q'; }
       }

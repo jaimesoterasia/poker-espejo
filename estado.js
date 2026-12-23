@@ -46,7 +46,10 @@
     if (!a || !a.marcas) return null;
     let mejor = null, max = 0.04;
     for (const [id, z] of Object.entries(a.marcas.turno)) {
-      const f = fraccion(fuente, z, (r, g, b) => g > 120 && b < 100 && g - b > 70);
+      const deBarra = (r, g, b) => g > 120 && b < 100 && g - b > 70, h = z.y1 - z.y0;
+      let f = fraccion(fuente, z, deBarra);
+      // Si justo debajo hay el mismo color, es el tapete o el fondo, no la barra.
+      if (f > max) f -= fraccion(fuente, { ...z, y0: z.y0 + 2 * h, y1: z.y1 + 2 * h }, deBarra);
       if (f > max) { max = f; mejor = id; }
     }
     return mejor;
@@ -55,9 +58,26 @@
   // Nivel de ciegas: número de nivel, tiempo que queda y ciegas del nivel siguiente.
   // La confianza se mide solo en las cifras que se usan (las letras de «Nivel» no cuentan) y cada dato se comprueba
   // con su forma: nivel entre 1 y 60, segundos por debajo de 60, ciega grande = el doble de la pequeña.
+  // Se lee cinco veces, algo desplazado y a distinto tamaño, y vale lo que más se repite: el texto es pequeño y un píxel de
+  // desvío en la posición de la mesa puede cortar una cifra.
   function info(fuente, a) {
     if (!a || !a.info || !window.Numeros) return null;
-    const linea = (id) => window.Numeros.leerLinea(recorte(fuente, a.info[id], 64), true);
+    const alto = a.info.tiempo.y1 - a.info.tiempo.y0, res = {};
+    const lecturas = [[0, 64], [0.05, 72], [-0.05, 80], [0.1, 64], [-0.1, 72]].map(([f, px]) => infoEn(fuente, a, f * alto, px));
+    for (const k of ['nivel', 'tiempo', 'siguiente']) {
+      const votos = {};
+      let mejor = null;
+      for (const l of lecturas) {
+        if (l[k] === null) continue;
+        const c = JSON.stringify(l[k]); votos[c] = (votos[c] || 0) + 1;
+        if (!mejor || votos[c] > votos[mejor]) mejor = c;
+      }
+      res[k] = mejor ? JSON.parse(mejor) : null;
+    }
+    return res;
+  }
+  function infoEn(fuente, a, dy, px) {
+    const linea = (id) => window.Numeros.leerLinea(recorte(fuente, { ...a.info[id], y0: a.info[id].y0 + dy, y1: a.info[id].y1 + dy }, px), true);
     const dCifras = (L, desde = 0) => Math.max(0, ...L.partes.slice(desde).filter((p) => /\d/.test(p.sig)).map((p) => p.d));
     const res = { nivel: null, tiempo: null, siguiente: null };
     const n = linea('nivel');
@@ -69,15 +89,21 @@
     const t = linea('tiempo');
     if (t && !/[^\d\s]/.test(t.texto) && dCifras(t) < 0.4) {
       const c = t.texto.replace(/\D/g, '');
-      if ((c.length === 3 || c.length === 4) && Number(c.slice(-2)) < 60) res.tiempo = c.slice(0, -2).padStart(2, '0') + ':' + c.slice(-2);
+      if (c.length === 4 && Number(c.slice(-2)) < 60) res.tiempo = c.slice(0, 2) + ':' + c.slice(-2);
     }
     const s = linea('siguiente');
     if (s && dCifras(s) < 0.4) {
       const m = s.texto.match(/(\d+)\s*\/\s*(\d+)\D*(\d+)?\D*$/);
-      // en la mesa la ciega grande es siempre el doble de la pequeña: si solo difiere una cifra, se corrige.
-      const doble = m ? String(2 * Number(m[1])) : '';
-      const unaCifra = m && doble.length === m[2].length && [...doble].filter((c, i) => c !== m[2][i]).length <= 1;
-      if (m && unaCifra) res.siguiente = { cp: Number(m[1]), cg: Number(doble), ante: m[3] ? Number(m[3]) : null };
+      // La ciega grande es siempre el doble de la pequeña: si solo difiere una cifra, se corrige la que se ha leído peor.
+      const cambios = (p, q) => p.length === q.length ? [...p].filter((c, i) => c !== q[i]).length : 9;
+      if (m) {
+        const cp = Number(m[1]), cg = Number(m[2]), barra = s.partes.findIndex((p) => p.sig === '/');
+        const peor = (l) => Math.max(0, ...l.map((p) => p.d));
+        const dcp = peor(s.partes.slice(0, barra)), dcg = peor(s.partes.slice(barra + 1, barra + 1 + m[2].length));
+        const porGrande = cg % 2 === 0 && cambios(String(cg / 2), m[1]) <= 1, porPequena = cambios(String(2 * cp), m[2]) <= 1;
+        const pequena = porGrande && (!porPequena || dcp > dcg) ? cg / 2 : porPequena ? cp : null;
+        if (pequena) res.siguiente = { cp: pequena, cg: 2 * pequena, ante: m[3] ? Number(m[3]) : null };
+      }
     }
     return res;
   }

@@ -1,6 +1,6 @@
 /* Póker espejo · lector de cifras (apuestas y bote). Sin dependencias.
  *
- * Lee números blancos sobre fondo oscuro, como las pastillas de apuesta de la mesa
+ * Lee números blancos sobre fondo oscuro, como las pastillas de apuesta
  * («30», «1,255») o el rótulo «Bote: 405».
  *  1. Marca los píxeles claros (texto) y separa cada signo.
  *  2. Se queda con la fila de signos más baja y de altura parecida (encima suele haber fichas).
@@ -164,7 +164,7 @@
     if (!plantillas) crearPlantillas();
     let partes = segmentar(img, conPrefijo, adaptativo).map((p) => ({ ...p, ...clasificar(p.v, p.a) }));
     if (!partes.length) return null;
-    // Junto a la cifra puede asomar otra cosa separada por un hueco grande (el botón «D» de la mesa, una ficha):
+    // Junto a la cifra puede asomar otra cosa separada por un hueco grande (el botón «D», una ficha):
     // se parte en bloques por esos huecos y se quitan los bloques de los extremos que no son cifras.
     if (!conPrefijo && partes.length > 1) {
       const hMax = Math.max(...partes.map((p) => p.c.h));
@@ -211,12 +211,27 @@
     if (partes.length !== texto.length) return [];
     return partes.map((p, i) => ({ sig: texto[i], v: Array.from(p.v), a: p.a }));
   }
-  // Añade plantillas ya aprendidas (p. ej. las de la mesa, en numeros-mesa.js).
+  // Añade plantillas ya aprendidas (las de numeros-mesa.js).
   function cargar(lista) {
     if (!plantillas) crearPlantillas();
     for (const p of lista || []) plantillas.push({ sig: p.sig, v: Float32Array.from(p.v), a: p.a, aprendida: true });
   }
   const aprendidas = () => plantillas ? plantillas.filter((p) => p.aprendida).length : 0;
 
-  window.Numeros = { leer, leerLinea, muestras, cargar, aprendidas, crearPlantillas, _segmentar: segmentar };
+  // Lee la misma cifra a dos tamaños (y a un tercero si no coinciden) y solo vale lo que sale igual dos veces: así un píxel
+  // de desvío no convierte un 5 en un 3. dibujar(alto) devuelve el recorte con ese alto.
+  function leerSeguro(dibujar, conPrefijo = false, adaptativo = false) {
+    const vistos = [];
+    let ultimo = null;
+    for (const alto of [64, 72, 80]) {
+      const r = leer(dibujar(alto), conPrefijo, adaptativo), // Ninguna cifra de la mesa empieza por 0 (salvo unas fichas a cero): si sale así, se ha perdido la primera.
+        v = r && r.ok && (!/^\D*0/.test(String(r.texto)) || (adaptativo && r.valor === 0)) ? r.valor : null;
+      if (r) ultimo = r;
+      if (vistos.some((x) => x.v === v)) return v === null ? (ultimo && { ...ultimo, ok: false }) : r;
+      vistos.push({ v });
+    }
+    return ultimo && { ...ultimo, ok: false };
+  }
+
+  window.Numeros = { leer, leerSeguro, leerLinea, muestras, cargar, aprendidas, crearPlantillas, _segmentar: segmentar };
 })();
